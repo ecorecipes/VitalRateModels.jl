@@ -6,19 +6,23 @@ version = "0.1.0"
 [deps]
 DataFrames = "a93c6f00-e57d-5684-b7b6-d8193f3e46c0"
 Distributions = "31c24e10-a181-5473-b8eb-7969acd0382f"
+EcologicalInterfaces = "8e6d5b20-9a4f-4c72-b61e-3f2d7c8a9104"
 GLM = "38e38edf-8417-5370-95a0-9cbb8c7f171a"
 LinearAlgebra = "37e2e46d-f89d-539d-b4ee-838fcccc9c8e"
+Random = "9a3f8284-a2c9-5f02-9a11-845980a1fd5c"
 Statistics = "10745b16-79ce-11e8-11f9-7d13ad32a3b2"
 StatsBase = "2913bbd2-ae8a-5f71-8c99-4fb6c76f3a91"
 StatsModels = "3eaba693-59b7-5ba5-a881-562e759f1c8d"
 StructuredPopulationCore = "33358fd2-7d60-4541-bded-caea801370e0"
 
 [weakdeps]
-GAM = "e3a43b2c-9f7d-4c8e-b5a1-6d2f3e4c7a8b"
+GAM = "f5b95e24-6450-466f-92b1-fee0c65c0d6b"
 MixedModels = "ff71e718-51f3-5ec2-a782-8ffcbfa3c316"
 
 [sources]
-StructuredPopulationCore = {path = "../ProjectionModels.jl"}
+EcologicalInterfaces = {url = "https://github.com/ecorecipes/EcologicalInterfaces.jl"}
+GAM = {url = "https://github.com/ecorecipes/GAM.jl"}
+StructuredPopulationCore = {url = "https://github.com/ecorecipes/ProjectionModels.jl"}
 
 [extensions]
 VitalRateModelsGAMExt = "GAM"
@@ -27,17 +31,23 @@ VitalRateModelsMixedModelsExt = "MixedModels"
 [compat]
 DataFrames = "1"
 Distributions = "0.25"
+EcologicalInterfaces = "0.1"
+GAM = "0.3"
 GLM = "1"
 LinearAlgebra = "1"
+MixedModels = "4, 5"
+Random = "1"
 Statistics = "1"
 StatsBase = "0.34"
 StatsModels = "0.7"
 StructuredPopulationCore = "0.1"
-julia = "1.11"
+julia = "1.13"
 
 [extras]
+GAM = "f5b95e24-6450-466f-92b1-fee0c65c0d6b"
+MixedModels = "ff71e718-51f3-5ec2-a782-8ffcbfa3c316"
 Random = "9a3f8284-a2c9-5f02-9a11-845980a1fd5c"
 Test = "8dfed614-e22c-5e08-85e1-65c5234f0b40"
 
 [targets]
-test = ["Random", "Test"]
+test = ["GAM", "MixedModels", "Random", "Test"]

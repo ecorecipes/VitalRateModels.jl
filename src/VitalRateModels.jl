@@ -38,9 +38,11 @@ surv_pred = predict_vital_rate(surv, meshpoints(dom))
 module VitalRateModels
 
 using LinearAlgebra
+using Random
 using Statistics
 using DataFrames
 using Distributions
+import EcologicalInterfaces
 using GLM
 using StatsBase
 using StatsModels
@@ -51,6 +53,7 @@ using StructuredPopulationCore: ContinuousDomain, meshpoints, step_size
 include("types.jl")
 export AbstractVitalRateModel, AbstractFittedVitalRate
 export SurvivalModel, GrowthModel, FecundityModel, RecruitmentModel
+export AbstractFittingBackend, GLMBackend, GAMBackend, MixedModelsBackend
 export FittedSurvival, FittedGrowth, FittedFecundity, FittedRecruitment
 export VitalRateDistribution
 export Gaussian, Binomial_, NegativeBinomial_, Poisson_
@@ -76,5 +79,9 @@ export vital_rates_to_kernel, vital_rates_to_matrix
 include("data_prep.jl")
 export verticalize, create_stageframe, StageFrame
 export validate_demographic_data, summarize_transitions
+
+# --- EcologicalInterfaces adapter ---
+
+include("ecological_interfaces.jl")
 
 end # module VitalRateModels

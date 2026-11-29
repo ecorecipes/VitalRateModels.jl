@@ -130,8 +130,10 @@ function _distribution_family(::Poisson_, μ::AbstractVector, σ::Float64, model
     return [Poisson(max(μi, eps(Float64))) for μi in μ]
 end
 
+_negbin_r(model) = model.model.rr.d.r
+
 function _distribution_family(::NegativeBinomial_, μ::AbstractVector, σ::Float64, model)
-    r = model.model.rr.d.r
+    r = _negbin_r(model)
     return [NegativeBinomial(r, r / (r + max(μi, eps(Float64)))) for μi in μ]
 end
 

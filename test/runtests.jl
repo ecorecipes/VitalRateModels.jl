@@ -1,9 +1,12 @@
 using Test
 using VitalRateModels
 using DataFrames
+using Distributions
+using EcologicalInterfaces
+using Statistics
 using StatsModels
 using Random
-using GLM: coef, dof, loglikelihood, nobs
+using GLM: coef, dof, loglikelihood, nobs, vcov
 using StructuredPopulationCore: ContinuousDomain, meshpoints
 
 @testset "VitalRateModels" begin
@@ -177,5 +180,72 @@ using StructuredPopulationCore: ContinuousDomain, meshpoints
 
         # Test validation
         @test validate_demographic_data(data) == true
+    end
+
+    @testset "EcologicalInterfaces parameter_draws & draw_weights" begin
+        rng_ei = MersenneTwister(2026)
+        n_ei = 250
+        sz = collect(range(1.0, 9.0; length=n_ei))
+        surv_y = [rand(rng_ei) < 1 / (1 + exp(-(-2.0 + 0.5 * x))) for x in sz]
+        grow_y = 1.2 .+ 0.75 .* sz .+ 0.4 .* randn(rng_ei, n_ei)
+        fec_y  = [rand(rng_ei, Poisson(exp(-0.5 + 0.25 * x))) for x in sz]
+        rep_y  = fec_y .> 0
+        rec_y  = 1.8 .+ 0.05 .* sz .+ 0.3 .* randn(rng_ei, n_ei)
+        df_ei = DataFrame(size_t = sz, survived = surv_y, size_t1 = grow_y,
+                          fecundity = fec_y, reproduced = rep_y, recruit_size = rec_y)
+
+        surv_fit = fit_vital_rate(SurvivalModel, df_ei, @formula(survived ~ size_t))
+        grow_fit = fit_vital_rate(GrowthModel, df_ei, @formula(size_t1 ~ size_t))
+        fec_fit  = fit_vital_rate(FecundityModel, df_ei, @formula(fecundity ~ size_t);
+                                  distribution=Poisson_(),
+                                  repro_formula=@formula(reproduced ~ size_t))
+        rec_fit  = fit_vital_rate(RecruitmentModel, df_ei, @formula(recruit_size ~ size_t))
+
+        # Survival draws & weights
+        draws_s = EcologicalInterfaces.parameter_draws(surv_fit; n=400, rng=MersenneTwister(1))
+        w_s = EcologicalInterfaces.draw_weights(surv_fit; n=400)
+        @test draws_s isa NamedTuple
+        @test haskey(draws_s, :intercept) && haskey(draws_s, :size_t)
+        @test length(draws_s.intercept) == 400
+        @test all(isfinite, draws_s.intercept)
+        @test abs(mean(draws_s.intercept) - coef(surv_fit.model)[1]) < 0.2
+        @test abs(mean(draws_s.size_t) - coef(surv_fit.model)[2]) < 0.1
+        @test length(w_s) == 400
+        @test sum(w_s) ≈ 1.0
+        @test all(w_s .> 0)
+
+        # Reproducibility with rng
+        draws_s2 = EcologicalInterfaces.parameter_draws(surv_fit; n=400, rng=MersenneTwister(1))
+        @test draws_s == draws_s2
+
+        # Growth draws include positive residual sigma & support prefix
+        draws_g = EcologicalInterfaces.parameter_draws(grow_fit; n=500, rng=MersenneTwister(2), prefix=:g_)
+        @test haskey(draws_g, :g_intercept) && haskey(draws_g, :g_size_t) && haskey(draws_g, :g_sigma)
+        @test all(draws_g.g_sigma .> 0)
+        @test abs(mean(draws_g.g_sigma) - grow_fit.sigma) < 0.05
+
+        # Fecundity hurdle draws include both fecundity and repro_ sub-model columns
+        draws_f = EcologicalInterfaces.parameter_draws(fec_fit; n=200, rng=MersenneTwister(3))
+        @test haskey(draws_f, :intercept) && haskey(draws_f, :repro_intercept)
+        # Hurdle prediction multiplies E[fec] * P(repro)
+        pf = predict_vital_rate(fec_fit, [2.0, 5.0, 8.0])
+        @test length(pf) == 3 && all(pf .>= 0)
+
+        # Recruitment draws include positive sigma
+        draws_r = EcologicalInterfaces.parameter_draws(rec_fit; n=200, rng=MersenneTwister(4))
+        @test haskey(draws_r, :sigma) && all(draws_r.sigma .> 0)
+
+        # Default 1-arg parameter_draws & draw_weights have matching length
+        d_def = EcologicalInterfaces.parameter_draws(surv_fit)
+        w_def = EcologicalInterfaces.draw_weights(surv_fit)
+        @test length(first(d_def)) == length(w_def) == 1000
+    end
+
+    if Base.find_package("GAM") !== nothing
+        include("test_gam_ext.jl")
+    end
+
+    if Base.find_package("MixedModels") !== nothing
+        include("test_mixedmodels_ext.jl")
     end
 end

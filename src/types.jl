@@ -19,6 +19,20 @@ struct FecundityModel <: AbstractVitalRateModel end
 """Recruitment model: size distribution of new individuals."""
 struct RecruitmentModel <: AbstractVitalRateModel end
 
+# --- Fitting backend tags ---
+
+"""Abstract supertype for statistical fitting backends (GLM, GAM, MixedModels)."""
+abstract type AbstractFittingBackend end
+
+"""Generalized Linear Model backend (GLM.jl, core)."""
+struct GLMBackend <: AbstractFittingBackend end
+
+"""Generalized Additive Model backend (GAM.jl, package extension)."""
+struct GAMBackend <: AbstractFittingBackend end
+
+"""Mixed-effects model backend (MixedModels.jl, package extension)."""
+struct MixedModelsBackend <: AbstractFittingBackend end
+
 # --- Distribution specifications ---
 
 """Distribution family for vital rate responses."""
@@ -60,7 +74,7 @@ A fitted survival model. Predicts P(survival | size, covariates).
 """
 struct FittedSurvival{M} <: AbstractFittedVitalRate
     model::M
-    formula::FormulaTerm
+    formula::Any
     distribution::VitalRateDistribution
     aic::Float64
     n_obs::Int
@@ -82,7 +96,7 @@ A fitted growth model. Predicts size(t+1) | size(t), covariates.
 struct FittedGrowth{M} <: AbstractFittedVitalRate
     model::M
     sigma::Float64
-    formula::FormulaTerm
+    formula::Any
     distribution::VitalRateDistribution
     aic::Float64
     n_obs::Int
@@ -103,7 +117,7 @@ A fitted fecundity model. Predicts reproductive output | size, covariates.
 """
 struct FittedFecundity{M, P} <: AbstractFittedVitalRate
     model::M
-    formula::FormulaTerm
+    formula::Any
     distribution::VitalRateDistribution
     aic::Float64
     n_obs::Int
@@ -125,7 +139,7 @@ A fitted recruitment/offspring size distribution.
 struct FittedRecruitment{M} <: AbstractFittedVitalRate
     model::M
     sigma::Float64
-    formula::FormulaTerm
+    formula::Any
     distribution::VitalRateDistribution
     aic::Float64
     n_obs::Int

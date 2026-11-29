@@ -11,26 +11,16 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        version: ['1.11', '1']
+        version: ['1.13', '1']
         os: [ubuntu-latest]
     steps:
       - uses: actions/checkout@v4
-        with:
-          path: VitalRateModels.jl
-      - uses: actions/checkout@v4
-        with:
-          repository: ecorecipes/ProjectionModels.jl
-          path: ProjectionModels.jl
       - uses: julia-actions/setup-julia@v2
         with:
           version: ${{ matrix.version }}
       - uses: julia-actions/cache@v2
       - uses: julia-actions/julia-buildpkg@v1
-        with:
-          project: VitalRateModels.jl
       - uses: julia-actions/julia-runtest@v1
-        with:
-          project: VitalRateModels.jl
   docs:
     name: Documentation
     runs-on: ubuntu-latest
@@ -39,26 +29,17 @@ jobs:
       statuses: write
     steps:
       - uses: actions/checkout@v4
-        with:
-          path: VitalRateModels.jl
-      - uses: actions/checkout@v4
-        with:
-          repository: ecorecipes/ProjectionModels.jl
-          path: ProjectionModels.jl
       - uses: julia-actions/setup-julia@v2
         with:
-          version: '1'
+          version: '1.13'
       - uses: julia-actions/cache@v2
       - name: Install dependencies
         run: |
-          julia --project=VitalRateModels.jl/docs -e '
+          julia --project=docs -e '
             using Pkg
-            Pkg.develop([
-              PackageSpec(path="ProjectionModels.jl"),
-              PackageSpec(path="VitalRateModels.jl"),
-            ])
+            Pkg.develop(PackageSpec(path=pwd()))
             Pkg.instantiate()'
       - name: Build and deploy docs
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-        run: julia --project=VitalRateModels.jl/docs VitalRateModels.jl/docs/make.jl
+        run: julia --project=docs docs/make.jl

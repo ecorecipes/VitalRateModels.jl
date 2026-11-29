@@ -23,7 +23,7 @@ Result of model comparison/selection.
 """
 struct ModelComparisonResult{M<:AbstractFittedVitalRate}
     models::Vector{M}
-    formulas::Vector{FormulaTerm}
+    formulas::Vector{Any}
     aic_values::Vector{Float64}
     bic_values::Vector{Float64}
     criterion::Symbol
@@ -67,9 +67,10 @@ result = modelsearch(SurvivalModel, data, formulas)
 best = best_model(result)
 ```
 """
-function modelsearch(::Type{T}, data::DataFrame, formulas::AbstractVector{<:FormulaTerm};
+function modelsearch(::Type{T}, data::DataFrame, formulas::AbstractVector;
                      distribution::Union{Nothing,VitalRateDistribution}=nothing,
-                     criterion::Symbol=:aic) where T<:AbstractVitalRateModel
+                     criterion::Symbol=:aic,
+                     backend=:auto) where T<:AbstractVitalRateModel
     criterion in (:aic, :bic) || throw(ArgumentError("criterion must be :aic or :bic, got :$criterion"))
     # Auto-select distribution
     dist = if distribution !== nothing
@@ -86,13 +87,13 @@ function modelsearch(::Type{T}, data::DataFrame, formulas::AbstractVector{<:Form
 
     # Fit all candidate models
     fitted_models = AbstractFittedVitalRate[]
-    valid_formulas = FormulaTerm[]
+    valid_formulas = Any[]
     aic_vals = Float64[]
     bic_vals = Float64[]
 
     for f in formulas
         try
-            m = fit_vital_rate(T, data, f; distribution=dist)
+            m = fit_vital_rate(T, data, f; distribution=dist, backend=backend)
             push!(fitted_models, m)
             push!(valid_formulas, f)
             push!(aic_vals, m.aic)
