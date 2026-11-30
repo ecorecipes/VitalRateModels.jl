@@ -1,0 +1,13 @@
+# Julia
+Manifest.toml
+Manifest-v*.toml
+docs/Manifest.toml
+docs/Manifest-v*.toml
+*.jl.cov
+*.jl.mem
+docs/build/
+docs/site/
+
+# OS
+.DS_Store
+Thumbs.db

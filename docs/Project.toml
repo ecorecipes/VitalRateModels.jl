@@ -9,5 +9,9 @@ StatsModels = "3eaba693-59b7-5ba5-a881-562e759f1c8d"
 StructuredPopulationCore = "33358fd2-7d60-4541-bded-caea801370e0"
 VitalRateModels = "a7c3e1d4-8f2b-4e9a-b6d5-3c1f8a9e7b2d"
 
+[sources]
+StructuredPopulationCore = {rev = "main", url = "https://github.com/ecorecipes/ProjectionModels.jl"}
+VitalRateModels = {path = ".."}
+
 [compat]
 Documenter = "1"
