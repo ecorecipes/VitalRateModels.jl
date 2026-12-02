@@ -47,13 +47,17 @@ function _detect_backend(formula)
 end
 
 # Informative fallbacks if extension packages have not been loaded yet
-function _fit_vital_rate_backend(::GAMBackend, ::Type{T}, data::DataFrame,
-                                 formula; kwargs...) where {T<:AbstractVitalRateModel}
+function _fit_vital_rate_backend(
+        ::GAMBackend, ::Type{T}, data::DataFrame,
+        formula; kwargs...
+    ) where {T <: AbstractVitalRateModel}
     error("Fitting vital rates with the GAM backend requires loading GAM.jl (`using GAM`).")
 end
 
-function _fit_vital_rate_backend(::MixedModelsBackend, ::Type{T}, data::DataFrame,
-                                 formula; kwargs...) where {T<:AbstractVitalRateModel}
+function _fit_vital_rate_backend(
+        ::MixedModelsBackend, ::Type{T}, data::DataFrame,
+        formula; kwargs...
+    ) where {T <: AbstractVitalRateModel}
     error("Fitting vital rates with the MixedModels backend requires loading MixedModels.jl (`using MixedModels`).")
 end
 
@@ -77,12 +81,16 @@ Fit a survival model from demographic data.
 # Returns
 A `FittedSurvival` object.
 """
-function fit_vital_rate(::Type{SurvivalModel}, data::DataFrame, formula;
-                        distribution::VitalRateDistribution=Binomial_(),
-                        backend=:auto, kwargs...)
+function fit_vital_rate(
+        ::Type{SurvivalModel}, data::DataFrame, formula;
+        distribution::VitalRateDistribution = Binomial_(),
+        backend = :auto, kwargs...
+    )
     b = _resolve_backend(backend, formula)
-    return _fit_vital_rate_backend(b, SurvivalModel, data, formula;
-                                   distribution=distribution, kwargs...)
+    return _fit_vital_rate_backend(
+        b, SurvivalModel, data, formula;
+        distribution = distribution, kwargs...
+    )
 end
 
 """
@@ -91,12 +99,16 @@ end
 
 Fit a growth model (size at t+1 given size at t).
 """
-function fit_vital_rate(::Type{GrowthModel}, data::DataFrame, formula;
-                        distribution::VitalRateDistribution=Gaussian(),
-                        backend=:auto, kwargs...)
+function fit_vital_rate(
+        ::Type{GrowthModel}, data::DataFrame, formula;
+        distribution::VitalRateDistribution = Gaussian(),
+        backend = :auto, kwargs...
+    )
     b = _resolve_backend(backend, formula)
-    return _fit_vital_rate_backend(b, GrowthModel, data, formula;
-                                   distribution=distribution, kwargs...)
+    return _fit_vital_rate_backend(
+        b, GrowthModel, data, formula;
+        distribution = distribution, kwargs...
+    )
 end
 
 """
@@ -106,14 +118,18 @@ end
 
 Fit a fecundity model with optional separate P(reproducing) model.
 """
-function fit_vital_rate(::Type{FecundityModel}, data::DataFrame, formula;
-                        distribution::VitalRateDistribution=Poisson_(),
-                        repro_formula=nothing,
-                        backend=:auto, kwargs...)
+function fit_vital_rate(
+        ::Type{FecundityModel}, data::DataFrame, formula;
+        distribution::VitalRateDistribution = Poisson_(),
+        repro_formula = nothing,
+        backend = :auto, kwargs...
+    )
     b = _resolve_backend(backend, formula)
-    return _fit_vital_rate_backend(b, FecundityModel, data, formula;
-                                   distribution=distribution,
-                                   repro_formula=repro_formula, kwargs...)
+    return _fit_vital_rate_backend(
+        b, FecundityModel, data, formula;
+        distribution = distribution,
+        repro_formula = repro_formula, kwargs...
+    )
 end
 
 """
@@ -122,37 +138,47 @@ end
 
 Fit an offspring/recruit size distribution model.
 """
-function fit_vital_rate(::Type{RecruitmentModel}, data::DataFrame, formula;
-                        distribution::VitalRateDistribution=Gaussian(),
-                        backend=:auto, kwargs...)
+function fit_vital_rate(
+        ::Type{RecruitmentModel}, data::DataFrame, formula;
+        distribution::VitalRateDistribution = Gaussian(),
+        backend = :auto, kwargs...
+    )
     b = _resolve_backend(backend, formula)
-    return _fit_vital_rate_backend(b, RecruitmentModel, data, formula;
-                                   distribution=distribution, kwargs...)
+    return _fit_vital_rate_backend(
+        b, RecruitmentModel, data, formula;
+        distribution = distribution, kwargs...
+    )
 end
 
 # --- GLM backend implementations ---
 
-function _fit_vital_rate_backend(::GLMBackend, ::Type{SurvivalModel}, data::DataFrame,
-                                 formula::FormulaTerm;
-                                 distribution::VitalRateDistribution=Binomial_())
+function _fit_vital_rate_backend(
+        ::GLMBackend, ::Type{SurvivalModel}, data::DataFrame,
+        formula::FormulaTerm;
+        distribution::VitalRateDistribution = Binomial_()
+    )
     glm_dist, link = _get_glm_family(distribution)
     m = glm(formula, data, glm_dist, link)
     return FittedSurvival(m, formula, distribution, Float64(aic(m)), Int(nobs(m)))
 end
 
-function _fit_vital_rate_backend(::GLMBackend, ::Type{GrowthModel}, data::DataFrame,
-                                 formula::FormulaTerm;
-                                 distribution::VitalRateDistribution=Gaussian())
+function _fit_vital_rate_backend(
+        ::GLMBackend, ::Type{GrowthModel}, data::DataFrame,
+        formula::FormulaTerm;
+        distribution::VitalRateDistribution = Gaussian()
+    )
     glm_dist, link = _get_glm_family(distribution)
     m = glm(formula, data, glm_dist, link)
     σ = distribution isa Gaussian ? sqrt(deviance(m) / dof_residual(m)) : 0.0
     return FittedGrowth(m, Float64(σ), formula, distribution, Float64(aic(m)), Int(nobs(m)))
 end
 
-function _fit_vital_rate_backend(::GLMBackend, ::Type{FecundityModel}, data::DataFrame,
-                                 formula::FormulaTerm;
-                                 distribution::VitalRateDistribution=Poisson_(),
-                                 repro_formula::Union{Nothing,FormulaTerm}=nothing)
+function _fit_vital_rate_backend(
+        ::GLMBackend, ::Type{FecundityModel}, data::DataFrame,
+        formula::FormulaTerm;
+        distribution::VitalRateDistribution = Poisson_(),
+        repro_formula::Union{Nothing, FormulaTerm} = nothing
+    )
     m = if distribution isa NegativeBinomial_
         negbin(formula, data, LogLink())
     else
@@ -169,9 +195,11 @@ function _fit_vital_rate_backend(::GLMBackend, ::Type{FecundityModel}, data::Dat
     return FittedFecundity(m, formula, distribution, Float64(aic(m)), Int(nobs(m)), prob_repro)
 end
 
-function _fit_vital_rate_backend(::GLMBackend, ::Type{RecruitmentModel}, data::DataFrame,
-                                 formula::FormulaTerm;
-                                 distribution::VitalRateDistribution=Gaussian())
+function _fit_vital_rate_backend(
+        ::GLMBackend, ::Type{RecruitmentModel}, data::DataFrame,
+        formula::FormulaTerm;
+        distribution::VitalRateDistribution = Gaussian()
+    )
     glm_dist, link = _get_glm_family(distribution)
     m = glm(formula, data, glm_dist, link)
     σ = distribution isa Gaussian ? sqrt(deviance(m) / dof_residual(m)) : 0.0
@@ -208,8 +236,10 @@ end
 Predict vital rate values for a vector of predictor values.
 Convenience method that wraps values into a DataFrame.
 """
-function predict_vital_rate(fitted::AbstractFittedVitalRate, x::AbstractVector;
-                            predictor_name::Symbol=:size_t, kwargs...)
+function predict_vital_rate(
+        fitted::AbstractFittedVitalRate, x::AbstractVector;
+        predictor_name::Symbol = :size_t, kwargs...
+    )
     df = DataFrame(predictor_name => x)
     return predict_vital_rate(fitted, df; kwargs...)
 end
@@ -221,9 +251,11 @@ end
 Predict growth kernel: P(size_t+1 = y | size_t = x) for Gaussian growth.
 Returns a matrix of size (length(y), length(x)).
 """
-function predict_vital_rate(fitted::FittedGrowth, x::AbstractVector, y::AbstractVector;
-                            predictor_name::Symbol=:size_t, kwargs...)
-    μ = predict_vital_rate(fitted, x; predictor_name=predictor_name, kwargs...)
+function predict_vital_rate(
+        fitted::FittedGrowth, x::AbstractVector, y::AbstractVector;
+        predictor_name::Symbol = :size_t, kwargs...
+    )
+    μ = predict_vital_rate(fitted, x; predictor_name = predictor_name, kwargs...)
     σ = fitted.sigma
     kernel = zeros(length(y), length(x))
     for (j, μj) in enumerate(μ)
@@ -247,7 +279,7 @@ function _get_glm_family(dist::VitalRateDistribution)
         return Poisson(), LogLink()
     elseif dist isa NegativeBinomial_
         return NegativeBinomial(), LogLink()
-    elseif dist isa Union{ZeroInflatedPoisson,ZeroInflatedNegBin,TruncatedPoisson,TruncatedNegBin}
+    elseif dist isa Union{ZeroInflatedPoisson, ZeroInflatedNegBin, TruncatedPoisson, TruncatedNegBin}
         throw(ArgumentError("$(typeof(dist)) fitting is not implemented by the GLM backend; use Poisson_()/NegativeBinomial_() or an extension backend that supports $(typeof(dist))."))
     else
         throw(ArgumentError("Unsupported vital-rate distribution $(typeof(dist))."))

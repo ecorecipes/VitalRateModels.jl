@@ -51,12 +51,13 @@ sf = create_stageframe(
 function create_stageframe(;
         stage_names::Vector{Symbol},
         sizes::Vector{<:Real},
-        bin_halfwidths::Union{Nothing,Vector{<:Real}}=nothing,
-        reproductive::Union{Nothing,Vector{Bool}}=nothing,
-        observable::Union{Nothing,Vector{Bool}}=nothing,
-        mature::Union{Nothing,Vector{Bool}}=nothing,
-        propagule::Union{Nothing,Vector{Bool}}=nothing,
-        dormant::Union{Nothing,Vector{Bool}}=nothing)
+        bin_halfwidths::Union{Nothing, Vector{<:Real}} = nothing,
+        reproductive::Union{Nothing, Vector{Bool}} = nothing,
+        observable::Union{Nothing, Vector{Bool}} = nothing,
+        mature::Union{Nothing, Vector{Bool}} = nothing,
+        propagule::Union{Nothing, Vector{Bool}} = nothing,
+        dormant::Union{Nothing, Vector{Bool}} = nothing
+    )
 
     n = length(stage_names)
     length(sizes) == n || throw(ArgumentError("sizes must have same length as stage_names"))
@@ -99,11 +100,13 @@ single demographic transition (t → t+1).
 A DataFrame with columns: `individual`, `year`, `size_t`, `size_t1`,
 `survived` (if fate available), `fecundity` (if fec available).
 """
-function verticalize(data::DataFrame;
-                     id_col::Symbol,
-                     size_cols::Vector{Symbol},
-                     fate_cols::Vector{Symbol}=Symbol[],
-                     fec_cols::Vector{Symbol}=Symbol[])
+function verticalize(
+        data::DataFrame;
+        id_col::Symbol,
+        size_cols::Vector{Symbol},
+        fate_cols::Vector{Symbol} = Symbol[],
+        fec_cols::Vector{Symbol} = Symbol[]
+    )
     n_years = length(size_cols)
     n_transitions = n_years - 1
     n_transitions > 0 || throw(ArgumentError("Need at least 2 size columns for transitions"))
@@ -112,15 +115,17 @@ function verticalize(data::DataFrame;
     for row in eachrow(data)
         for t in 1:n_transitions
             size_t = row[size_cols[t]]
-            size_t1 = row[size_cols[t+1]]
+            size_t1 = row[size_cols[t + 1]]
 
             # Skip if either size is missing
             (ismissing(size_t) || ismissing(size_t1)) && continue
 
-            entry = (individual = row[id_col],
-                     year = t,
-                     size_t = Float64(size_t),
-                     size_t1 = Float64(size_t1))
+            entry = (
+                individual = row[id_col],
+                year = t,
+                size_t = Float64(size_t),
+                size_t1 = Float64(size_t1),
+            )
 
             # Add survival if available
             if !isempty(fate_cols) && t <= length(fate_cols)
@@ -147,16 +152,19 @@ end
 
 Run quality checks on demographic data and print a summary.
 """
-function validate_demographic_data(data::DataFrame;
-                                   size_col::Symbol=:size_t,
-                                   survival_col::Symbol=:survived,
-                                   fecundity_col::Symbol=:fecundity)
+function validate_demographic_data(
+        data::DataFrame;
+        size_col::Symbol = :size_t,
+        survival_col::Symbol = :survived,
+        fecundity_col::Symbol = :fecundity
+    )
     issues = String[]
     cols = Set(propertynames(data))
 
     if size_col in cols
         s = data[!, size_col]
-        any(ismissing, s) && push!(issues, "$(count(ismissing, s)) missing values in $size_col")
+        n_missing = Int(count(ismissing, s))
+        n_missing > 0 && push!(issues, "$n_missing missing values in $size_col")
         non_missing = collect(skipmissing(s))
         any(x -> x < 0, non_missing) && push!(issues, "Negative sizes found in $size_col")
     else
@@ -194,9 +202,11 @@ end
 
 Summarize demographic transitions in the data.
 """
-function summarize_transitions(data::DataFrame;
-                               size_col::Symbol=:size_t,
-                               size_t1_col::Symbol=:size_t1)
+function summarize_transitions(
+        data::DataFrame;
+        size_col::Symbol = :size_t,
+        size_t1_col::Symbol = :size_t1
+    )
     n = nrow(data)
     cols = Set(propertynames(data))
     println("Demographic transition summary:")
@@ -204,21 +214,21 @@ function summarize_transitions(data::DataFrame;
 
     if size_col in cols
         s = collect(skipmissing(data[!, size_col]))
-        println("  Size at t:   min=$(minimum(s)), max=$(maximum(s)), mean=$(round(mean(s), digits=2))")
+        println("  Size at t:   min=$(minimum(s)), max=$(maximum(s)), mean=$(round(mean(s), digits = 2))")
     end
 
     if size_t1_col in cols
         s1 = collect(skipmissing(data[!, size_t1_col]))
-        println("  Size at t+1: min=$(minimum(s1)), max=$(maximum(s1)), mean=$(round(mean(s1), digits=2))")
+        println("  Size at t+1: min=$(minimum(s1)), max=$(maximum(s1)), mean=$(round(mean(s1), digits = 2))")
     end
 
     if :survived in cols
         surv = collect(skipmissing(data[!, :survived]))
-        println("  Survival:    $(round(mean(surv), digits=3)) ($(sum(surv))/$(length(surv)))")
+        println("  Survival:    $(round(mean(surv), digits = 3)) ($(sum(surv))/$(length(surv)))")
     end
 
-    if :fecundity in cols
+    return if :fecundity in cols
         fec = collect(skipmissing(data[!, :fecundity]))
-        println("  Fecundity:   mean=$(round(mean(fec), digits=2)), max=$(maximum(fec))")
+        println("  Fecundity:   mean=$(round(mean(fec), digits = 2)), max=$(maximum(fec))")
     end
 end

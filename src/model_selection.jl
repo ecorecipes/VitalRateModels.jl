@@ -21,7 +21,7 @@ Result of model comparison/selection.
 - `weights`: Relative model weights under the selected criterion
 - `best_idx`: Index of the best model
 """
-struct ModelComparisonResult{M<:AbstractFittedVitalRate}
+struct ModelComparisonResult{M <: AbstractFittedVitalRate}
     models::Vector{M}
     formulas::Vector{Any}
     aic_values::Vector{Float64}
@@ -67,10 +67,12 @@ result = modelsearch(SurvivalModel, data, formulas)
 best = best_model(result)
 ```
 """
-function modelsearch(::Type{T}, data::DataFrame, formulas::AbstractVector;
-                     distribution::Union{Nothing,VitalRateDistribution}=nothing,
-                     criterion::Symbol=:aic,
-                     backend=:auto) where T<:AbstractVitalRateModel
+function modelsearch(
+        ::Type{T}, data::DataFrame, formulas::AbstractVector;
+        distribution::Union{Nothing, VitalRateDistribution} = nothing,
+        criterion::Symbol = :aic,
+        backend = :auto
+    ) where {T <: AbstractVitalRateModel}
     criterion in (:aic, :bic) || throw(ArgumentError("criterion must be :aic or :bic, got :$criterion"))
     # Auto-select distribution
     dist = if distribution !== nothing
@@ -93,7 +95,7 @@ function modelsearch(::Type{T}, data::DataFrame, formulas::AbstractVector;
 
     for f in formulas
         try
-            m = fit_vital_rate(T, data, f; distribution=dist, backend=backend)
+            m = fit_vital_rate(T, data, f; distribution = dist, backend = backend)
             push!(fitted_models, m)
             push!(valid_formulas, f)
             push!(aic_vals, m.aic)
@@ -112,9 +114,11 @@ function modelsearch(::Type{T}, data::DataFrame, formulas::AbstractVector;
     weights = raw_weights ./ sum(raw_weights)
     best_idx = argmin(criterion_vals)
 
-    return ModelComparisonResult(fitted_models, valid_formulas,
-                                aic_vals, bic_vals, criterion, criterion_vals,
-                                delta, weights, best_idx)
+    return ModelComparisonResult(
+        fitted_models, valid_formulas,
+        aic_vals, bic_vals, criterion, criterion_vals,
+        delta, weights, best_idx
+    )
 end
 
 """
@@ -124,11 +128,13 @@ end
 Automated model search with polynomial terms up to `max_order`.
 Generates candidate formulas automatically from predictor combinations.
 """
-function modelsearch(::Type{T}, data::DataFrame, response::Symbol,
-                     predictors::Vector{Symbol};
-                     max_order::Int=2,
-                     distribution::Union{Nothing,VitalRateDistribution}=nothing,
-                     criterion::Symbol=:aic) where T<:AbstractVitalRateModel
+function modelsearch(
+        ::Type{T}, data::DataFrame, response::Symbol,
+        predictors::Vector{Symbol};
+        max_order::Int = 2,
+        distribution::Union{Nothing, VitalRateDistribution} = nothing,
+        criterion::Symbol = :aic
+    ) where {T <: AbstractVitalRateModel}
     # Generate candidate formulas with polynomial terms
     formulas = FormulaTerm[]
 
@@ -146,16 +152,19 @@ function modelsearch(::Type{T}, data::DataFrame, response::Symbol,
     # Add polynomial terms
     for p in predictors
         for order in 2:max_order
-            terms_list = [term(p)]
+            terms_list = AbstractTerm[term(p)]
             for o in 2:order
-                push!(terms_list, FunctionTerm(^, [term(p), ConstantTerm(o)]))
+                push!(
+                    terms_list,
+                    FunctionTerm(^, AbstractTerm[term(p), ConstantTerm(o)], Expr(:call, :^, p, o)),
+                )
             end
             rhs = foldl(+, terms_list)
             push!(formulas, term(response) ~ rhs)
         end
     end
 
-    return modelsearch(T, data, formulas; distribution=distribution, criterion=criterion)
+    return modelsearch(T, data, formulas; distribution = distribution, criterion = criterion)
 end
 
 

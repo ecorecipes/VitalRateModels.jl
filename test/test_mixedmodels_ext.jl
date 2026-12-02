@@ -7,10 +7,14 @@ import MixedModels
     rng = MersenneTwister(27182)
     years = ["2018", "2019", "2020", "2021", "2022", "2023"]
     sites = ["North", "Central", "South"]
-    yr_eff_s = Dict("2018" => -0.9, "2019" => -0.4, "2020" => 0.0,
-                    "2021" => 0.3, "2022" => 0.6, "2023" => 0.9)
-    yr_eff_g = Dict("2018" => -0.8, "2019" => -0.3, "2020" => 0.0,
-                    "2021" => 0.2, "2022" => 0.5, "2023" => 0.8)
+    yr_eff_s = Dict(
+        "2018" => -0.9, "2019" => -0.4, "2020" => 0.0,
+        "2021" => 0.3, "2022" => 0.6, "2023" => 0.9
+    )
+    yr_eff_g = Dict(
+        "2018" => -0.8, "2019" => -0.3, "2020" => 0.0,
+        "2021" => 0.2, "2022" => 0.5, "2023" => 0.8
+    )
     site_eff = Dict("North" => -0.3, "Central" => 0.0, "South" => 0.3)
 
     n_per_cell = 20
@@ -19,9 +23,9 @@ import MixedModels
     site_v = String[]
     surv_v = Bool[]
     grow_v = Float64[]
-    fec_v  = Int[]
-    rep_v  = Bool[]
-    rec_v  = Float64[]
+    fec_v = Int[]
+    rep_v = Bool[]
+    rec_v = Float64[]
 
     for yr in years, st in sites, _ in 1:n_per_cell
         sz = rand(rng, Uniform(1.0, 9.0))
@@ -57,39 +61,49 @@ import MixedModels
 
     @testset "LMM and GLMM fitting (all 4 vital rates)" begin
         # Auto-detected from (1 | year)
-        surv_mm = fit_vital_rate(SurvivalModel, df_mm,
-                                 @formula(survived ~ size_t + (1 | year)))
+        surv_mm = fit_vital_rate(
+            SurvivalModel, df_mm,
+            @formula(survived ~ size_t + (1 | year))
+        )
         @test surv_mm isa FittedSurvival{<:MixedModels.GeneralizedLinearMixedModel}
         @test surv_mm.n_obs == nrow(df_mm)
         @test isfinite(surv_mm.aic)
 
         # Growth LMM with crossed random effects (year + site) and explicit backend
-        growth_mm = fit_vital_rate(GrowthModel, df_mm,
-                                   @formula(size_t1 ~ size_t + (1 | year) + (1 | site));
-                                   backend=MixedModelsBackend())
+        growth_mm = fit_vital_rate(
+            GrowthModel, df_mm,
+            @formula(size_t1 ~ size_t + (1 | year) + (1 | site));
+            backend = MixedModelsBackend()
+        )
         @test growth_mm isa FittedGrowth{<:MixedModels.LinearMixedModel}
         @test growth_mm.sigma > 0
         @test abs(growth_mm.sigma - 0.35) < 0.1
 
         # Fecundity GLMM (Poisson + hurdle repro_formula)
-        fec_mm = fit_vital_rate(FecundityModel, df_mm,
-                                @formula(fecundity ~ size_t + (1 | year));
-                                distribution=Poisson_(),
-                                repro_formula=@formula(reproduced ~ size_t + (1 | year)))
-        @test fec_mm isa FittedFecundity{<:MixedModels.GeneralizedLinearMixedModel,
-                                         <:MixedModels.GeneralizedLinearMixedModel}
+        fec_mm = fit_vital_rate(
+            FecundityModel, df_mm,
+            @formula(fecundity ~ size_t + (1 | year));
+            distribution = Poisson_(),
+            repro_formula = @formula(reproduced ~ size_t + (1 | year))
+        )
+        @test fec_mm isa FittedFecundity{
+            <:MixedModels.GeneralizedLinearMixedModel,
+            <:MixedModels.GeneralizedLinearMixedModel,
+        }
 
         # Recruitment LMM
-        rec_mm = fit_vital_rate(RecruitmentModel, df_mm,
-                                @formula(recruit_size ~ size_t + (1 | year));
-                                backend=:mixed)
+        rec_mm = fit_vital_rate(
+            RecruitmentModel, df_mm,
+            @formula(recruit_size ~ size_t + (1 | year));
+            backend = :mixed
+        )
         @test rec_mm isa FittedRecruitment{<:MixedModels.LinearMixedModel}
         @test rec_mm.sigma > 0
 
         # Unsupported NegBin distribution raises informative ArgumentError
         @test_throws ArgumentError fit_vital_rate(
             FecundityModel, df_mm, @formula(fecundity ~ size_t + (1 | year));
-            distribution=NegativeBinomial_(),
+            distribution = NegativeBinomial_(),
         )
 
         # Population-level (marginal) prediction without grouping columns
@@ -111,7 +125,7 @@ import MixedModels
 
         # Unseen year level falls back cleanly to population-level prediction
         nd_unseen = DataFrame(size_t = [5.0], year = ["2099"], site = ["Unknown"])
-        @test predict_vital_rate(growth_mm, nd_unseen)[1] ≈ pg_pop[2] atol=1e-10
+        @test predict_vital_rate(growth_mm, nd_unseen)[1] ≈ pg_pop[2] atol = 1.0e-10
 
         # IPM kernels & MPM matrices directly from mixed-effects vital rates
         dom = ContinuousDomain(1.0, 9.0, 25)
@@ -131,8 +145,8 @@ import MixedModels
         growth_mm = fit_vital_rate(GrowthModel, df_mm, @formula(size_t1 ~ size_t + (1 | year)))
         surv_mm = fit_vital_rate(SurvivalModel, df_mm, @formula(survived ~ size_t + (1 | year)))
 
-        draws_g = EcologicalInterfaces.parameter_draws(growth_mm; n=300, rng=MersenneTwister(17))
-        w_g = EcologicalInterfaces.draw_weights(growth_mm; n=300)
+        draws_g = EcologicalInterfaces.parameter_draws(growth_mm; n = 300, rng = MersenneTwister(17))
+        w_g = EcologicalInterfaces.draw_weights(growth_mm; n = 300)
         @test draws_g isa NamedTuple
         @test haskey(draws_g, :intercept) && haskey(draws_g, :size_t) && haskey(draws_g, :sigma)
         @test length(draws_g.intercept) == 300
@@ -140,7 +154,7 @@ import MixedModels
         @test all(draws_g.sigma .> 0)
         @test length(w_g) == 300 && sum(w_g) ≈ 1.0
 
-        draws_s = EcologicalInterfaces.parameter_draws(surv_mm; n=200, rng=MersenneTwister(18))
+        draws_s = EcologicalInterfaces.parameter_draws(surv_mm; n = 200, rng = MersenneTwister(18))
         @test haskey(draws_s, :intercept) && haskey(draws_s, :size_t)
         @test all(isfinite, draws_s.size_t)
     end

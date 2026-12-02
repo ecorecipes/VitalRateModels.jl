@@ -49,8 +49,10 @@ using StructuredPopulationCore: ContinuousDomain, meshpoints
         @test recruitment isa FittedRecruitment
         @test recruitment.sigma > 0
 
-        fec = fit_vital_rate(FecundityModel, data, @formula(fecundity ~ size_t);
-                             distribution=Poisson_())
+        fec = fit_vital_rate(
+            FecundityModel, data, @formula(fecundity ~ size_t);
+            distribution = Poisson_()
+        )
         @test fec isa FittedFecundity
     end
 
@@ -77,7 +79,7 @@ using StructuredPopulationCore: ContinuousDomain, meshpoints
         @test length(result.aic_values) == 2
         @test length(result.bic_values) == 2
         @test result.best_idx in 1:2
-        @test sum(result.weights) ≈ 1.0 atol=1e-10
+        @test sum(result.weights) ≈ 1.0 atol = 1.0e-10
         @test all(result.delta_aic .>= 0)
 
         best = best_model(result)
@@ -85,8 +87,8 @@ using StructuredPopulationCore: ContinuousDomain, meshpoints
 
         rng = MersenneTwister(1)
         n_bic = 25
-        x_bic = collect(range(-1.0, 1.0; length=n_bic))
-        y_bic = 0.05 .* x_bic .+ 0.02 .* x_bic.^2 .+ 0.45 .* randn(rng, n_bic)
+        x_bic = collect(range(-1.0, 1.0; length = n_bic))
+        y_bic = 0.05 .* x_bic .+ 0.02 .* x_bic .^ 2 .+ 0.45 .* randn(rng, n_bic)
         bic_data = DataFrame(x = x_bic, y = y_bic)
         bic_formulas = [
             @formula(y ~ x),
@@ -95,8 +97,8 @@ using StructuredPopulationCore: ContinuousDomain, meshpoints
             @formula(y ~ x + x^2 + x^3 + x^4),
         ]
 
-        aic_result = modelsearch(GrowthModel, bic_data, bic_formulas; criterion=:aic)
-        bic_result = modelsearch(GrowthModel, bic_data, bic_formulas; criterion=:bic)
+        aic_result = modelsearch(GrowthModel, bic_data, bic_formulas; criterion = :aic)
+        bic_result = modelsearch(GrowthModel, bic_data, bic_formulas; criterion = :bic)
         @test aic_result.criterion == :aic
         @test bic_result.criterion == :bic
         @test aic_result.criterion_values == aic_result.aic_values
@@ -106,19 +108,32 @@ using StructuredPopulationCore: ContinuousDomain, meshpoints
         k = dof(first_model)
         logL = loglikelihood(first_model)
         nobs_model = nobs(first_model)
-        @test bic_result.bic_values[1] ≈ (k * log(nobs_model) - 2 * logL) atol=1e-8
+        @test bic_result.bic_values[1] ≈ (k * log(nobs_model) - 2 * logL) atol = 1.0e-8
+
+        poly_result = modelsearch(GrowthModel, bic_data, :y, [:x]; max_order = 3)
+        @test poly_result isa ModelComparisonResult
+        @test length(poly_result.models) == 3
+        @test best_model(poly_result) isa FittedGrowth
     end
 
 
     @testset "Unsupported distribution errors" begin
-        @test_throws ArgumentError fit_vital_rate(FecundityModel, data, @formula(fecundity ~ size_t);
-                                                 distribution=ZeroInflatedPoisson())
-        @test_throws ArgumentError fit_vital_rate(FecundityModel, data, @formula(fecundity ~ size_t);
-                                                 distribution=ZeroInflatedNegBin())
-        @test_throws ArgumentError fit_vital_rate(FecundityModel, data, @formula(fecundity ~ size_t);
-                                                 distribution=TruncatedPoisson())
-        @test_throws ArgumentError fit_vital_rate(FecundityModel, data, @formula(fecundity ~ size_t);
-                                                 distribution=TruncatedNegBin())
+        @test_throws ArgumentError fit_vital_rate(
+            FecundityModel, data, @formula(fecundity ~ size_t);
+            distribution = ZeroInflatedPoisson()
+        )
+        @test_throws ArgumentError fit_vital_rate(
+            FecundityModel, data, @formula(fecundity ~ size_t);
+            distribution = ZeroInflatedNegBin()
+        )
+        @test_throws ArgumentError fit_vital_rate(
+            FecundityModel, data, @formula(fecundity ~ size_t);
+            distribution = TruncatedPoisson()
+        )
+        @test_throws ArgumentError fit_vital_rate(
+            FecundityModel, data, @formula(fecundity ~ size_t);
+            distribution = TruncatedNegBin()
+        )
     end
 
     @testset "Kernel and matrix construction" begin
@@ -126,11 +141,11 @@ using StructuredPopulationCore: ContinuousDomain, meshpoints
         growth_low = fit_vital_rate(GrowthModel, data, @formula(size_t1 ~ size_t))
 
         recruit_rng = MersenneTwister(11)
-        recruit_x = repeat([1.0, 2.0, 3.0, 4.0], inner=80)
+        recruit_x = repeat([1.0, 2.0, 3.0, 4.0], inner = 80)
         recruit_df_narrow = DataFrame(size_t = recruit_x, recruit_size = 1.5 .+ 0.1 .* randn(recruit_rng, length(recruit_x)))
         recruit_df_wide = DataFrame(size_t = recruit_x, recruit_size = 1.5 .+ 1.5 .* randn(recruit_rng, length(recruit_x)))
         fec_df = DataFrame(size_t = recruit_x, fecundity = round.(Int, 2 .+ recruit_x .+ abs.(randn(recruit_rng, length(recruit_x)))))
-        fec = fit_vital_rate(FecundityModel, fec_df, @formula(fecundity ~ size_t); distribution=Poisson_())
+        fec = fit_vital_rate(FecundityModel, fec_df, @formula(fecundity ~ size_t); distribution = Poisson_())
         recruitment_narrow = fit_vital_rate(RecruitmentModel, recruit_df_narrow, @formula(recruit_size ~ size_t))
         recruitment_wide = fit_vital_rate(RecruitmentModel, recruit_df_wide, @formula(recruit_size ~ size_t))
         dom = ContinuousDomain(minimum(recruit_x), maximum(recruit_x), 40)
@@ -151,7 +166,7 @@ using StructuredPopulationCore: ContinuousDomain, meshpoints
         @test size(A) == (3, 3)
         @test all(A .>= 0)
         @test any(A[1, :] .> U[1, :])
-        @test all(vec(sum(U; dims=1)) .<= predict_vital_rate(surv, stages) .+ 1e-8)
+        @test all(vec(sum(U; dims = 1)) .<= predict_vital_rate(surv, stages) .+ 1.0e-8)
     end
 
     @testset "Data preparation" begin
@@ -172,38 +187,46 @@ using StructuredPopulationCore: ContinuousDomain, meshpoints
             size_y2 = [1.5, 2.5, 3.5, 4.5, 5.5],
             size_y3 = [2.0, 3.0, 4.0, 5.0, 6.0],
         )
-        long = verticalize(wide; id_col=:id,
-                           size_cols=[:size_y1, :size_y2, :size_y3])
+        long = verticalize(
+            wide; id_col = :id,
+            size_cols = [:size_y1, :size_y2, :size_y3]
+        )
         @test nrow(long) == 10  # 5 individuals × 2 transitions
         @test :size_t in propertynames(long)
         @test :size_t1 in propertynames(long)
 
         # Test validation
         @test validate_demographic_data(data) == true
+        data_missing = DataFrame(size_t = [1.0, missing, 3.0], survived = [true, false, true], fecundity = [0, 1, 2])
+        @test validate_demographic_data(data_missing) == false
     end
 
     @testset "EcologicalInterfaces parameter_draws & draw_weights" begin
         rng_ei = MersenneTwister(2026)
         n_ei = 250
-        sz = collect(range(1.0, 9.0; length=n_ei))
+        sz = collect(range(1.0, 9.0; length = n_ei))
         surv_y = [rand(rng_ei) < 1 / (1 + exp(-(-2.0 + 0.5 * x))) for x in sz]
         grow_y = 1.2 .+ 0.75 .* sz .+ 0.4 .* randn(rng_ei, n_ei)
-        fec_y  = [rand(rng_ei, Poisson(exp(-0.5 + 0.25 * x))) for x in sz]
-        rep_y  = fec_y .> 0
-        rec_y  = 1.8 .+ 0.05 .* sz .+ 0.3 .* randn(rng_ei, n_ei)
-        df_ei = DataFrame(size_t = sz, survived = surv_y, size_t1 = grow_y,
-                          fecundity = fec_y, reproduced = rep_y, recruit_size = rec_y)
+        fec_y = [rand(rng_ei, Poisson(exp(-0.5 + 0.25 * x))) for x in sz]
+        rep_y = fec_y .> 0
+        rec_y = 1.8 .+ 0.05 .* sz .+ 0.3 .* randn(rng_ei, n_ei)
+        df_ei = DataFrame(
+            size_t = sz, survived = surv_y, size_t1 = grow_y,
+            fecundity = fec_y, reproduced = rep_y, recruit_size = rec_y
+        )
 
         surv_fit = fit_vital_rate(SurvivalModel, df_ei, @formula(survived ~ size_t))
         grow_fit = fit_vital_rate(GrowthModel, df_ei, @formula(size_t1 ~ size_t))
-        fec_fit  = fit_vital_rate(FecundityModel, df_ei, @formula(fecundity ~ size_t);
-                                  distribution=Poisson_(),
-                                  repro_formula=@formula(reproduced ~ size_t))
-        rec_fit  = fit_vital_rate(RecruitmentModel, df_ei, @formula(recruit_size ~ size_t))
+        fec_fit = fit_vital_rate(
+            FecundityModel, df_ei, @formula(fecundity ~ size_t);
+            distribution = Poisson_(),
+            repro_formula = @formula(reproduced ~ size_t)
+        )
+        rec_fit = fit_vital_rate(RecruitmentModel, df_ei, @formula(recruit_size ~ size_t))
 
         # Survival draws & weights
-        draws_s = EcologicalInterfaces.parameter_draws(surv_fit; n=400, rng=MersenneTwister(1))
-        w_s = EcologicalInterfaces.draw_weights(surv_fit; n=400)
+        draws_s = EcologicalInterfaces.parameter_draws(surv_fit; n = 400, rng = MersenneTwister(1))
+        w_s = EcologicalInterfaces.draw_weights(surv_fit; n = 400)
         @test draws_s isa NamedTuple
         @test haskey(draws_s, :intercept) && haskey(draws_s, :size_t)
         @test length(draws_s.intercept) == 400
@@ -215,24 +238,24 @@ using StructuredPopulationCore: ContinuousDomain, meshpoints
         @test all(w_s .> 0)
 
         # Reproducibility with rng
-        draws_s2 = EcologicalInterfaces.parameter_draws(surv_fit; n=400, rng=MersenneTwister(1))
+        draws_s2 = EcologicalInterfaces.parameter_draws(surv_fit; n = 400, rng = MersenneTwister(1))
         @test draws_s == draws_s2
 
         # Growth draws include positive residual sigma & support prefix
-        draws_g = EcologicalInterfaces.parameter_draws(grow_fit; n=500, rng=MersenneTwister(2), prefix=:g_)
+        draws_g = EcologicalInterfaces.parameter_draws(grow_fit; n = 500, rng = MersenneTwister(2), prefix = :g_)
         @test haskey(draws_g, :g_intercept) && haskey(draws_g, :g_size_t) && haskey(draws_g, :g_sigma)
         @test all(draws_g.g_sigma .> 0)
         @test abs(mean(draws_g.g_sigma) - grow_fit.sigma) < 0.05
 
         # Fecundity hurdle draws include both fecundity and repro_ sub-model columns
-        draws_f = EcologicalInterfaces.parameter_draws(fec_fit; n=200, rng=MersenneTwister(3))
+        draws_f = EcologicalInterfaces.parameter_draws(fec_fit; n = 200, rng = MersenneTwister(3))
         @test haskey(draws_f, :intercept) && haskey(draws_f, :repro_intercept)
         # Hurdle prediction multiplies E[fec] * P(repro)
         pf = predict_vital_rate(fec_fit, [2.0, 5.0, 8.0])
         @test length(pf) == 3 && all(pf .>= 0)
 
         # Recruitment draws include positive sigma
-        draws_r = EcologicalInterfaces.parameter_draws(rec_fit; n=200, rng=MersenneTwister(4))
+        draws_r = EcologicalInterfaces.parameter_draws(rec_fit; n = 200, rng = MersenneTwister(4))
         @test haskey(draws_r, :sigma) && all(draws_r.sigma .> 0)
 
         # Default 1-arg parameter_draws & draw_weights have matching length
@@ -248,4 +271,7 @@ using StructuredPopulationCore: ContinuousDomain, meshpoints
     if Base.find_package("MixedModels") !== nothing
         include("test_mixedmodels_ext.jl")
     end
+
+    include("test_aqua.jl")
+    include("test_jet.jl")
 end

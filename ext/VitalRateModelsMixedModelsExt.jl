@@ -23,21 +23,30 @@ VRM._has_random_effects(::RandomEffectsTerm) = true
 # Fitting helper (LMM for Gaussian, GLMM for Binomial/Poisson)
 # ------------------------------------------------------------------------------
 
-function _fit_mixed_model(formula::FormulaTerm, data::DataFrame,
-                          distribution::VitalRateDistribution;
-                          progress::Bool=false, kwargs...)
+function _fit_mixed_model(
+        formula::FormulaTerm, data::DataFrame,
+        distribution::VitalRateDistribution;
+        progress::Bool = false, kwargs...
+    )
     if distribution isa Gaussian
-        return fit(MixedModel, formula, data; progress=progress, kwargs...)
+        return fit(MixedModel, formula, data; progress = progress, kwargs...)
     elseif distribution isa Binomial_
-        return fit(MixedModel, formula, data, Bernoulli(), LogitLink();
-                   progress=progress, kwargs...)
+        return fit(
+            MixedModel, formula, data, Bernoulli(), LogitLink();
+            progress = progress, kwargs...
+        )
     elseif distribution isa Poisson_
-        return fit(MixedModel, formula, data, Poisson(), LogLink();
-                   progress=progress, kwargs...)
+        return fit(
+            MixedModel, formula, data, Poisson(), LogLink();
+            progress = progress, kwargs...
+        )
     else
-        throw(ArgumentError(
-            "Distribution $(typeof(distribution)) is not supported by VitalRateModelsMixedModelsExt; " *
-            "use Gaussian(), Binomial_(), or Poisson_()."))
+        throw(
+            ArgumentError(
+                "Distribution $(typeof(distribution)) is not supported by VitalRateModelsMixedModelsExt; " *
+                    "use Gaussian(), Binomial_(), or Poisson_()."
+            )
+        )
     end
 end
 
@@ -51,42 +60,50 @@ _mixed_residual_sigma(::GeneralizedLinearMixedModel) = 0.0
 # MixedModels backend fitting dispatches
 # ------------------------------------------------------------------------------
 
-function VRM._fit_vital_rate_backend(::MixedModelsBackend, ::Type{SurvivalModel},
-                                     data::DataFrame, formula::FormulaTerm;
-                                     distribution::VitalRateDistribution=Binomial_(),
-                                     progress::Bool=false, kwargs...)
-    m = _fit_mixed_model(formula, data, distribution; progress=progress, kwargs...)
+function VRM._fit_vital_rate_backend(
+        ::MixedModelsBackend, ::Type{SurvivalModel},
+        data::DataFrame, formula::FormulaTerm;
+        distribution::VitalRateDistribution = Binomial_(),
+        progress::Bool = false, kwargs...
+    )
+    m = _fit_mixed_model(formula, data, distribution; progress = progress, kwargs...)
     return FittedSurvival(m, formula, distribution, Float64(aic(m)), Int(nobs(m)))
 end
 
-function VRM._fit_vital_rate_backend(::MixedModelsBackend, ::Type{GrowthModel},
-                                     data::DataFrame, formula::FormulaTerm;
-                                     distribution::VitalRateDistribution=Gaussian(),
-                                     progress::Bool=false, kwargs...)
-    m = _fit_mixed_model(formula, data, distribution; progress=progress, kwargs...)
+function VRM._fit_vital_rate_backend(
+        ::MixedModelsBackend, ::Type{GrowthModel},
+        data::DataFrame, formula::FormulaTerm;
+        distribution::VitalRateDistribution = Gaussian(),
+        progress::Bool = false, kwargs...
+    )
+    m = _fit_mixed_model(formula, data, distribution; progress = progress, kwargs...)
     σ = distribution isa Gaussian ? _mixed_residual_sigma(m) : 0.0
     return FittedGrowth(m, σ, formula, distribution, Float64(aic(m)), Int(nobs(m)))
 end
 
-function VRM._fit_vital_rate_backend(::MixedModelsBackend, ::Type{FecundityModel},
-                                     data::DataFrame, formula::FormulaTerm;
-                                     distribution::VitalRateDistribution=Poisson_(),
-                                     repro_formula::Union{Nothing,FormulaTerm}=nothing,
-                                     progress::Bool=false, kwargs...)
-    m = _fit_mixed_model(formula, data, distribution; progress=progress, kwargs...)
+function VRM._fit_vital_rate_backend(
+        ::MixedModelsBackend, ::Type{FecundityModel},
+        data::DataFrame, formula::FormulaTerm;
+        distribution::VitalRateDistribution = Poisson_(),
+        repro_formula::Union{Nothing, FormulaTerm} = nothing,
+        progress::Bool = false, kwargs...
+    )
+    m = _fit_mixed_model(formula, data, distribution; progress = progress, kwargs...)
     prob_repro = if repro_formula !== nothing
-        _fit_mixed_model(repro_formula, data, Binomial_(); progress=progress, kwargs...)
+        _fit_mixed_model(repro_formula, data, Binomial_(); progress = progress, kwargs...)
     else
         nothing
     end
     return FittedFecundity(m, formula, distribution, Float64(aic(m)), Int(nobs(m)), prob_repro)
 end
 
-function VRM._fit_vital_rate_backend(::MixedModelsBackend, ::Type{RecruitmentModel},
-                                     data::DataFrame, formula::FormulaTerm;
-                                     distribution::VitalRateDistribution=Gaussian(),
-                                     progress::Bool=false, kwargs...)
-    m = _fit_mixed_model(formula, data, distribution; progress=progress, kwargs...)
+function VRM._fit_vital_rate_backend(
+        ::MixedModelsBackend, ::Type{RecruitmentModel},
+        data::DataFrame, formula::FormulaTerm;
+        distribution::VitalRateDistribution = Gaussian(),
+        progress::Bool = false, kwargs...
+    )
+    m = _fit_mixed_model(formula, data, distribution; progress = progress, kwargs...)
     σ = distribution isa Gaussian ? _mixed_residual_sigma(m) : 0.0
     return FittedRecruitment(m, σ, formula, distribution, Float64(aic(m)), Int(nobs(m)))
 end
@@ -148,15 +165,17 @@ function _prepare_mixed_newdata(model::MixedModel, newdata::DataFrame)
     return df
 end
 
-function VRM._predict_model(model::MixedModel, newdata::DataFrame;
-                            new_re_levels::Symbol=:population,
-                            type::Union{Nothing,Symbol}=nothing,
-                            kwargs...)
+function VRM._predict_model(
+        model::MixedModel, newdata::DataFrame;
+        new_re_levels::Symbol = :population,
+        type::Union{Nothing, Symbol} = nothing,
+        kwargs...
+    )
     df = _prepare_mixed_newdata(model, newdata)
     preds = if type === nothing
-        MixedModels.predict(model, df; new_re_levels=new_re_levels, kwargs...)
+        MixedModels.predict(model, df; new_re_levels = new_re_levels, kwargs...)
     else
-        MixedModels.predict(model, df; new_re_levels=new_re_levels, type=type, kwargs...)
+        MixedModels.predict(model, df; new_re_levels = new_re_levels, type = type, kwargs...)
     end
     return Float64.(preds)
 end

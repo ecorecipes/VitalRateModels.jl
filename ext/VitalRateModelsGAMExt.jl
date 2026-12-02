@@ -57,50 +57,72 @@ function _gam_residual_sigma(m::GAM.GamModel)
     return sqrt(max(m.scale, 0.0))
 end
 
+function _fit_gam_model(
+        formula::_GAMFormula, data::DataFrame, family, link, method::Symbol; kwargs...
+    )
+    m = GAM.gam(formula, data; family = family, link = link, method = method, kwargs...)
+    if m isa GAM.GamModel
+        return m
+    end
+    throw(
+        ArgumentError(
+            "GAM formula produced $(typeof(m)), which is not supported by VitalRateModelsGAMExt; expected a GAM.GamModel.",
+        ),
+    )
+end
+
 # ------------------------------------------------------------------------------
 # GAM backend fitting dispatches
 # ------------------------------------------------------------------------------
 
-function VRM._fit_vital_rate_backend(::GAMBackend, ::Type{SurvivalModel}, data::DataFrame,
-                                     formula::_GAMFormula;
-                                     distribution::VitalRateDistribution=Binomial_(),
-                                     method::Symbol=:REML, kwargs...)
+function VRM._fit_vital_rate_backend(
+        ::GAMBackend, ::Type{SurvivalModel}, data::DataFrame,
+        formula::_GAMFormula;
+        distribution::VitalRateDistribution = Binomial_(),
+        method::Symbol = :REML, kwargs...
+    )
     family, link = _get_gam_family(distribution)
-    m = GAM.gam(formula, data; family=family, link=link, method=method, kwargs...)
+    m = _fit_gam_model(formula, data, family, link, method; kwargs...)
     return FittedSurvival(m, formula, distribution, Float64(GAM.aic(m)), Int(GAM.nobs(m)))
 end
 
-function VRM._fit_vital_rate_backend(::GAMBackend, ::Type{GrowthModel}, data::DataFrame,
-                                     formula::_GAMFormula;
-                                     distribution::VitalRateDistribution=Gaussian(),
-                                     method::Symbol=:REML, kwargs...)
+function VRM._fit_vital_rate_backend(
+        ::GAMBackend, ::Type{GrowthModel}, data::DataFrame,
+        formula::_GAMFormula;
+        distribution::VitalRateDistribution = Gaussian(),
+        method::Symbol = :REML, kwargs...
+    )
     family, link = _get_gam_family(distribution)
-    m = GAM.gam(formula, data; family=family, link=link, method=method, kwargs...)
+    m = _fit_gam_model(formula, data, family, link, method; kwargs...)
     σ = distribution isa Gaussian ? _gam_residual_sigma(m) : 0.0
     return FittedGrowth(m, Float64(σ), formula, distribution, Float64(GAM.aic(m)), Int(GAM.nobs(m)))
 end
 
-function VRM._fit_vital_rate_backend(::GAMBackend, ::Type{FecundityModel}, data::DataFrame,
-                                     formula::_GAMFormula;
-                                     distribution::VitalRateDistribution=Poisson_(),
-                                     repro_formula::Union{Nothing,_GAMFormula}=nothing,
-                                     method::Symbol=:REML, kwargs...)
+function VRM._fit_vital_rate_backend(
+        ::GAMBackend, ::Type{FecundityModel}, data::DataFrame,
+        formula::_GAMFormula;
+        distribution::VitalRateDistribution = Poisson_(),
+        repro_formula::Union{Nothing, _GAMFormula} = nothing,
+        method::Symbol = :REML, kwargs...
+    )
     family, link = _get_gam_family(distribution)
-    m = GAM.gam(formula, data; family=family, link=link, method=method, kwargs...)
+    m = _fit_gam_model(formula, data, family, link, method; kwargs...)
     prob_repro = if repro_formula !== nothing
-        GAM.gam(repro_formula, data; family=Bernoulli(), link=LogitLink(), method=method, kwargs...)
+        _fit_gam_model(repro_formula, data, Bernoulli(), LogitLink(), method; kwargs...)
     else
         nothing
     end
     return FittedFecundity(m, formula, distribution, Float64(GAM.aic(m)), Int(GAM.nobs(m)), prob_repro)
 end
 
-function VRM._fit_vital_rate_backend(::GAMBackend, ::Type{RecruitmentModel}, data::DataFrame,
-                                     formula::_GAMFormula;
-                                     distribution::VitalRateDistribution=Gaussian(),
-                                     method::Symbol=:REML, kwargs...)
+function VRM._fit_vital_rate_backend(
+        ::GAMBackend, ::Type{RecruitmentModel}, data::DataFrame,
+        formula::_GAMFormula;
+        distribution::VitalRateDistribution = Gaussian(),
+        method::Symbol = :REML, kwargs...
+    )
     family, link = _get_gam_family(distribution)
-    m = GAM.gam(formula, data; family=family, link=link, method=method, kwargs...)
+    m = _fit_gam_model(formula, data, family, link, method; kwargs...)
     σ = distribution isa Gaussian ? _gam_residual_sigma(m) : 0.0
     return FittedRecruitment(m, Float64(σ), formula, distribution, Float64(GAM.aic(m)), Int(GAM.nobs(m)))
 end
@@ -109,9 +131,11 @@ end
 # Prediction & kernel helper dispatches
 # ------------------------------------------------------------------------------
 
-function VRM._predict_model(model::GAM.GamModel, newdata::DataFrame;
-                            type::Symbol=:response, kwargs...)
-    return Float64.(GAM.predict(model, newdata; type=type))
+function VRM._predict_model(
+        model::GAM.GamModel, newdata::DataFrame;
+        type::Symbol = :response, kwargs...
+    )
+    return Float64.(GAM.predict(model, newdata; type = type))
 end
 
 VRM._negbin_r(model::GAM.GamModel) = Float64(model.family.theta)

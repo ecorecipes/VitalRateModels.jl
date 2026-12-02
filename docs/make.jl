@@ -6,15 +6,15 @@ using VitalRateModels
 
 ENV["GKSwstype"] = "100"
 
-DocMeta.setdocmeta!(VitalRateModels, :DocTestSetup, :(using VitalRateModels), recursive=true)
+DocMeta.setdocmeta!(VitalRateModels, :DocTestSetup, :(using VitalRateModels), recursive = true)
 
-makedocs(; 
+makedocs(;
     modules = [VitalRateModels],
     checkdocs = :exports,
     warnonly = true,
     authors = "Simon Frost",
     sitename = "VitalRateModels.jl",
-    format = Documenter.HTML(; 
+    format = Documenter.HTML(;
         prettyurls = get(ENV, "CI", "false") == "true",
         canonical = "https://ecorecipes.github.io/VitalRateModels.jl",
     ),
@@ -39,7 +39,7 @@ makedocs(;
     ],
 )
 
-deploydocs(; 
+deploydocs(;
     repo = "github.com/ecorecipes/VitalRateModels.jl.git",
     push_preview = true,
 )

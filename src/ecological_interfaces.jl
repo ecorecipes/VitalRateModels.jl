@@ -31,11 +31,13 @@ function _sanitize_param_name(raw::AbstractString, idx::Int)
     return Symbol(cleaned)
 end
 
-function _unique_param_symbols(raw_names::AbstractVector{<:AbstractString},
-                               prefix::Union{Nothing,Symbol,AbstractString})
+function _unique_param_symbols(
+        raw_names::AbstractVector{<:AbstractString},
+        prefix::Union{Nothing, Symbol, AbstractString}
+    )
     pref = prefix === nothing ? "" : string(prefix)
     syms = Vector{Symbol}(undef, length(raw_names))
-    seen = Dict{Symbol,Int}()
+    seen = Dict{Symbol, Int}()
     for (i, nm) in enumerate(raw_names)
         base_sym = _sanitize_param_name(nm, i)
         cand = isempty(pref) ? base_sym : Symbol(pref, base_sym)
@@ -51,8 +53,10 @@ function _unique_param_symbols(raw_names::AbstractVector{<:AbstractString},
     return syms
 end
 
-function _mvn_draws(rng::AbstractRNG, μ::AbstractVector{Float64},
-                    Σ::AbstractMatrix{Float64}, n::Int)
+function _mvn_draws(
+        rng::AbstractRNG, μ::AbstractVector{Float64},
+        Σ::AbstractMatrix{Float64}, n::Int
+    )
     p = length(μ)
     size(Σ) == (p, p) ||
         throw(DimensionMismatch("vcov size $(size(Σ)) does not match coef length $p"))
@@ -101,10 +105,12 @@ Draw `n` parameter realizations from a fitted vital-rate model as a column table
 - For `FittedFecundity` with a `prob_repro` hurdle sub-model, also includes the
   reproduction-probability coefficients prefixed with `repro_`.
 """
-function EcologicalInterfaces.parameter_draws(fitted::AbstractFittedVitalRate;
-                                              n::Int=1000,
-                                              rng::AbstractRNG=Random.default_rng(),
-                                              prefix::Union{Nothing,Symbol,AbstractString}=nothing)
+function EcologicalInterfaces.parameter_draws(
+        fitted::AbstractFittedVitalRate;
+        n::Int = 1000,
+        rng::AbstractRNG = Random.default_rng(),
+        prefix::Union{Nothing, Symbol, AbstractString} = nothing
+    )
     n >= 1 || throw(ArgumentError("n must be >= 1, got $n"))
 
     β = _model_coef(fitted.model)
@@ -113,7 +119,7 @@ function EcologicalInterfaces.parameter_draws(fitted::AbstractFittedVitalRate;
     syms = _unique_param_symbols(raw_names, prefix)
     mat = _mvn_draws(rng, β, Σ, n)
 
-    cols = Pair{Symbol,Vector{Float64}}[syms[j] => mat[:, j] for j in eachindex(syms)]
+    cols = Pair{Symbol, Vector{Float64}}[syms[j] => mat[:, j] for j in eachindex(syms)]
 
     # Include residual sigma for Gaussian growth / recruitment models
     if (fitted isa FittedGrowth || fitted isa FittedRecruitment) && fitted.sigma > 0.0
@@ -148,7 +154,7 @@ end
 Return uniform normalized weights `fill(1/n, n)` corresponding to
 [`EcologicalInterfaces.parameter_draws`](@ref)`(fitted; n=n)`.
 """
-function EcologicalInterfaces.draw_weights(fitted::AbstractFittedVitalRate; n::Int=1000)
+function EcologicalInterfaces.draw_weights(fitted::AbstractFittedVitalRate; n::Int = 1000)
     n >= 1 || throw(ArgumentError("n must be >= 1, got $n"))
     return fill(1.0 / n, n)
 end

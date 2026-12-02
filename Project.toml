@@ -29,11 +29,13 @@ VitalRateModelsGAMExt = "GAM"
 VitalRateModelsMixedModelsExt = "MixedModels"
 
 [compat]
+Aqua = "0.8"
 DataFrames = "1"
 Distributions = "0.25"
 EcologicalInterfaces = "0.1"
 GAM = "0.3"
 GLM = "1"
+JET = "0.11, 0.12, 0.13"
 LinearAlgebra = "1"
 MixedModels = "4, 5"
 Random = "1"
@@ -41,13 +43,16 @@ Statistics = "1"
 StatsBase = "0.34"
 StatsModels = "0.7"
 StructuredPopulationCore = "0.1"
+Test = "1"
 julia = "1.13"
 
 [extras]
+Aqua = "4c88cf16-eb10-579e-8560-4a9242c79595"
 GAM = "f5b95e24-6450-466f-92b1-fee0c65c0d6b"
+JET = "c3a54625-cd67-489e-a8e7-0a5a0ff4e31b"
 MixedModels = "ff71e718-51f3-5ec2-a782-8ffcbfa3c316"
 Random = "9a3f8284-a2c9-5f02-9a11-845980a1fd5c"
 Test = "8dfed614-e22c-5e08-85e1-65c5234f0b40"
 
 [targets]
-test = ["GAM", "MixedModels", "Random", "Test"]
+test = ["Aqua", "GAM", "JET", "MixedModels", "Random", "Test"]
