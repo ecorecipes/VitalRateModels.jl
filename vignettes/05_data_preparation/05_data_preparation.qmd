@@ -35,7 +35,7 @@ Random.seed!(2030)
 
 ## Simulating a five-year census
 
-Each row in the wide table represents one marked individual. We keep size as `0.0` after death so that each census interval still has an explicit fate.
+Each row in the wide table represents one marked individual. In the raw census table, size is recorded as `0.0` after death; `verticalize()` automatically drops post-death intervals (retaining only intervals where the individual is alive at $t$) and records `survived = false` with `size_t1 = missing` on the interval of death.
 
 ```{julia}
 n_individuals = 100
@@ -157,14 +157,15 @@ p1 = histogram(
     label=false,
 )
 
+surv = filter(row -> !ismissing(row.size_t1), long)
 p2 = scatter(
-    long.size_t,
-    long.size_t1,
+    surv.size_t,
+    surv.size_t1,
     alpha=0.25,
     ms=3,
     xlabel="Size at time t",
     ylabel="Size at time t+1",
-    title="Observed size transitions",
+    title="Observed surviving size transitions",
     color=:darkgreen,
     label=false,
 )

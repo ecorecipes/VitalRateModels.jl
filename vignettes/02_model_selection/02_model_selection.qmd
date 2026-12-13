@@ -110,7 +110,7 @@ end
 p
 ```
 
-In this simulated example the quadratic or cubic model typically outperforms the linear fit because the true relationship bends upward for intermediate sizes and then saturates. When multiple models have similar support, the Akaike weights are often more informative than a single "winner".
+Even though the data-generating logit includes small quadratic and cubic terms, the AIC table selects the **linear** model (AIC = `{julia} round(comparison.aic_values[1], digits=2)`, Akaike weight `{julia} round(comparison.weights[1], digits=3)`) over the quadratic ($\Delta\text{AIC} =$ `{julia} round(comparison.delta_aic[2], digits=2)`, weight `{julia} round(comparison.weights[2], digits=3)`) and cubic ($\Delta\text{AIC} =$ `{julia} round(comparison.delta_aic[3], digits=2)`, weight `{julia} round(comparison.weights[3], digits=3)`) specifications. This is itself a classic AIC lesson: with $n = 450$ binary survival observations, weak curvature on the logit scale does not improve the log-likelihood enough to overcome the $+2$ per-parameter complexity penalty, so AIC favors the more parsimonious model for out-of-sample prediction. Because the quadratic model still carries non-trivial support ($\Delta\text{AIC} \approx 2$), the Akaike weights are more informative than treating a single "winner" as exact truth.
 
 ## Interpreting AIC weights
 

@@ -1,6 +1,26 @@
+# Fitting fecundity models
+Simon Frost
+
+- [Overview](#overview)
+- [Setup](#setup)
+- [Simulating overdispersed fecundity
+  data](#simulating-overdispersed-fecundity-data)
+- [Poisson fecundity model](#poisson-fecundity-model)
+- [Negative-binomial fecundity
+  model](#negative-binomial-fecundity-model)
+- [Two-step fecundity model](#two-step-fecundity-model)
+- [Predictions across size](#predictions-across-size)
+- [Comparing fits](#comparing-fits)
+- [Summary](#summary)
+- [References](#references)
+
 ## Overview
 
-Fecundity is often the noisiest part of a structured population analysis. Counts can be zero-inflated, strongly overdispersed, or naturally split into two biological components: the probability of reproducing and the number of offspring produced conditional on reproduction.
+Fecundity is often the noisiest part of a structured population
+analysis. Counts can be zero-inflated, strongly overdispersed, or
+naturally split into two biological components: the probability of
+reproducing and the number of offspring produced conditional on
+reproduction.
 
 This vignette shows three common workflows with `VitalRateModels.jl`:
 
@@ -10,8 +30,12 @@ This vignette shows three common workflows with `VitalRateModels.jl`:
 
 ## Setup
 
-```@example vrm
-using VitalRateModels, DataFrames, StatsModels, Distributions, Plots
+``` julia
+using VitalRateModels
+using DataFrames
+using StatsModels
+using Plots
+using Distributions
 using Random
 using Statistics
 using GLM
@@ -19,11 +43,15 @@ using GLM
 Random.seed!(2028)
 ```
 
+    TaskLocalRNG()
+
 ## Simulating overdispersed fecundity data
 
-We simulate a perennial herb where larger individuals are more likely to flower and also produce more seeds once reproductive. Extra-Poisson variation is generated with a gamma-Poisson mixture.
+We simulate a perennial herb where larger individuals are more likely to
+flower and also produce more seeds once reproductive. Extra-Poisson
+variation is generated with a gamma-Poisson mixture.
 
-```@example vrm
+``` julia
 n = 500
 size_t = clamp.(rand(Normal(5.5, 1.3), n), 0.8, 10.5)
 
@@ -46,11 +74,16 @@ println("Mean fecundity       = ", round(mean(data.fecundity), digits=2))
 println("Variance fecundity   = ", round(var(data.fecundity), digits=2))
 ```
 
-Because the variance is much larger than the mean, a simple Poisson model is likely to be too restrictive.
+    Fraction reproducing = 0.534
+    Mean fecundity       = 4.53
+    Variance fecundity   = 51.02
+
+Because the variance is much larger than the mean, a simple Poisson
+model is likely to be too restrictive.
 
 ## Poisson fecundity model
 
-```@example vrm
+``` julia
 fec_poisson = fit_vital_rate(
     FecundityModel,
     data,
@@ -61,11 +94,15 @@ fec_poisson = fit_vital_rate(
 println("Poisson AIC = ", round(fec_poisson.aic, digits=2))
 ```
 
+    Poisson AIC = 4104.92
+
 ## Negative-binomial fecundity model
 
-A negative-binomial model relaxes the equal-mean-equal-variance assumption of the Poisson. In plant demography this is often more appropriate for seed production, fruit counts, or inflorescence numbers.
+A negative-binomial model relaxes the equal-mean-equal-variance
+assumption of the Poisson. In plant demography this is often more
+appropriate for seed production, fruit counts, or inflorescence numbers.
 
-```@example vrm
+``` julia
 fec_negbin = fit_vital_rate(
     FecundityModel,
     data,
@@ -76,17 +113,25 @@ fec_negbin = fit_vital_rate(
 println("Negative-binomial AIC = ", round(fec_negbin.aic, digits=2))
 ```
 
+    Negative-binomial AIC = 2250.4
+
 ## Two-step fecundity model
 
 Many life histories are better represented as:
 
-```math
+$$
 E[F(z)] = P(\text{reproducing} \mid z) \times E[\text{seeds} \mid z, \text{reproducing}].
-```
+$$
 
-The `repro_formula` argument lets us estimate the reproduction probability separately from the seed-count model.
+The `repro_formula` argument lets us estimate the reproduction
+probability separately from the seed-count model. Internally,
+`fit_vital_rate` fits the count component on reproducing individuals
+only (`reproduced == true`) so zeros are not double-counted, reports the
+combined hurdle AIC (`aic(count) + aic(repro)`), and
+`predict_vital_rate` returns the unconditional expected fecundity
+$P(\text{reproducing} \mid z) \times E[\text{seeds} \mid z, \text{reproducing}]$.
 
-```@example vrm
+``` julia
 fec_two_step = fit_vital_rate(
     FecundityModel,
     data,
@@ -95,24 +140,48 @@ fec_two_step = fit_vital_rate(
     repro_formula=@formula(reproduced ~ size_t),
 )
 
-println("Two-step count-model AIC = ", round(fec_two_step.aic, digits=2))
+println("Two-step combined hurdle AIC = ", round(fec_two_step.aic, digits=2))
 println("Separate reproduction model fitted? ", fec_two_step.prob_repro !== nothing)
 ```
 
+    Two-step combined hurdle AIC = 2873.92
+    Separate reproduction model fitted? true
+
 ## Predictions across size
 
-```@example vrm
+``` julia
 size_domain = collect(range(0.8, 10.5; length=200))
 newdata = DataFrame(size_t=size_domain)
 
 poisson_hat = predict_vital_rate(fec_poisson, size_domain)
 negbin_hat = predict_vital_rate(fec_negbin, size_domain)
-count_hat = predict_vital_rate(fec_two_step, size_domain)
+two_step_hat = predict_vital_rate(fec_two_step, size_domain)
 repro_hat = GLM.predict(fec_two_step.prob_repro, newdata)
-two_step_hat = repro_hat .* count_hat
 ```
 
-```@example vrm
+    200-element Vector{Union{Missing, Float64}}:
+     0.013250302732333106
+     0.01388379325350768
+     0.014547124144801766
+     0.015241657387810803
+     0.015968812868156858
+     0.016730070418457147
+     0.017526971890720416
+     0.018361123253593025
+     0.01923419670918592
+     0.02014793282346213
+     ⋮
+     0.9912707648740064
+     0.9916710494054429
+     0.9920531257913214
+     0.9924178090854316
+     0.9927658790419384
+     0.9930980815372591
+     0.9934151299444952
+     0.9937177064610474
+     0.9940064633901471
+
+``` julia
 p1 = scatter(
     data.size_t,
     data.fecundity,
@@ -141,36 +210,58 @@ p2 = scatter(
 )
 plot!(p2, size_domain, repro_hat, linewidth=3, color=:firebrick, label="Logistic reproduction fit")
 
-p = plot(p1, p2, layout=(1, 2), size=(980, 380))
-savefig(p, "tutorial_03_fecundity.svg") # hide
-p
+plot(p1, p2, layout=(1, 2), size=(980, 380))
 ```
+
+![](03_fecundity_files/figure-commonmark/cell-8-output-1.svg)
 
 ## Comparing fits
 
-A quick empirical check is whether the fitted mean-variance relationship is sensible. The negative-binomial or two-step specification usually better captures the combination of many zeros and occasional very large counts.
+A quick empirical check is whether the fitted mean-variance relationship
+is sensible. The negative-binomial or two-step specification usually
+better captures the combination of many zeros and occasional very large
+counts.
 
-```@example vrm
+``` julia
 comparison = DataFrame(
-    model = ["Poisson", "Negative binomial", "Two-step count component"],
+    model = ["Poisson", "Negative binomial", "Two-step hurdle (Poisson, combined)"],
     AIC = round.([fec_poisson.aic, fec_negbin.aic, fec_two_step.aic], digits=2),
 )
 comparison
+```
+
+<div><div style = "float: left;">3×2 DataFrame</div><div style = "clear: both;"></div></div><div class = "data-frame" style = "overflow-x: scroll;">
+
+| Row | model                               |     AIC |
+|----:|:------------------------------------|--------:|
+|     | String                              | Float64 |
+|   1 | Poisson                             | 4104.92 |
+|   2 | Negative binomial                   |  2250.4 |
+|   3 | Two-step hurdle (Poisson, combined) | 2873.92 |
+
+```@raw html
+</div>
 ```
 
 ## Summary
 
 In this vignette we:
 
-1. fit a Poisson fecundity model,
-2. fit an overdispersed negative-binomial alternative,
-3. separated reproduction probability from seed production with `repro_formula`, and
-4. compared predicted fecundity curves across size.
+1.  fit a Poisson fecundity model,
+2.  fit an overdispersed negative-binomial alternative,
+3.  separated reproduction probability from seed production with
+    `repro_formula`, and
+4.  compared predicted fecundity curves across size.
 
-For many structured population analyses, the two-step formulation is the most biologically interpretable because it distinguishes flowering from seed output conditional on flowering.
+For many structured population analyses, the two-step formulation is the
+most biologically interpretable because it distinguishes flowering from
+seed output conditional on flowering.
 
 ## References
 
 - Caswell, H. (2001). *Matrix Population Models*. Sinauer.
-- Ellner, S. P., Childs, D. Z., & Rees, M. (2016). *Data-Driven Modelling of Structured Populations*. Springer.
-- Rees, M., Childs, D. Z., & Ellner, S. P. (2014). Building integral projection models: a user's guide. *Journal of Animal Ecology*, 83, 528-545.
+- Ellner, S. P., Childs, D. Z., & Rees, M. (2016). *Data-Driven
+  Modelling of Structured Populations*. Springer.
+- Rees, M., Childs, D. Z., & Ellner, S. P. (2014). Building integral
+  projection models: a user’s guide. *Journal of Animal Ecology*, 83,
+  528-545.

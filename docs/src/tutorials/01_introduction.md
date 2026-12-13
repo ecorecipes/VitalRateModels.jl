@@ -1,18 +1,43 @@
+# Introduction to VitalRateModels.jl
+Simon Frost
+
+- [Overview](#overview)
+- [Setup](#setup)
+- [Simulating a monocarpic
+  perennial](#simulating-a-monocarpic-perennial)
+- [Fitting survival and growth
+  models](#fitting-survival-and-growth-models)
+- [Predicting on a size domain](#predicting-on-a-size-domain)
+- [Plotting fitted curves](#plotting-fitted-curves)
+- [Extending the workflow](#extending-the-workflow)
+- [Summary](#summary)
+- [References](#references)
+
 ## Overview
 
-`VitalRateModels.jl` sits at the data-analysis end of structured population modelling. In matrix projection models (MPMs) and integral projection models (IPMs), *vital rates* are the demographic processes that determine how individuals survive, grow, and reproduce between censuses. Following Caswell (2001) and Ellner, Childs & Rees (2016), we typically model those rates first and then assemble them into a projection matrix or kernel.
+`VitalRateModels.jl` sits at the data-analysis end of structured
+population modelling. In matrix projection models (MPMs) and integral
+projection models (IPMs), *vital rates* are the demographic processes
+that determine how individuals survive, grow, and reproduce between
+censuses. Following Caswell (2001) and Ellner, Childs & Rees (2016), we
+typically model those rates first and then assemble them into a
+projection matrix or kernel.
 
 This vignette introduces the basic workflow:
 
-1. simulate realistic demographic data,
-2. fit survival and growth vital rates,
-3. predict those rates over a size domain, and
-4. visualize the fitted relationships.
+1.  simulate realistic demographic data,
+2.  fit survival and growth vital rates,
+3.  predict those rates over a size domain, and
+4.  visualize the fitted relationships.
 
 ## Setup
 
-```@example vrm
-using VitalRateModels, DataFrames, StatsModels, Distributions, Plots
+``` julia
+using VitalRateModels
+using DataFrames
+using StatsModels
+using Plots
+using Distributions
 using Random
 using Statistics
 using StructuredPopulationCore: ContinuousDomain, meshpoints
@@ -23,9 +48,13 @@ theme(:default)
 
 ## Simulating a monocarpic perennial
 
-We simulate a size-structured perennial herb that survives and grows for several years, then flowers once at larger sizes. Size is measured on a continuous scale such as log rosette area. Small individuals have low survival, growth is approximately linear, and fecundity increases rapidly with size.
+We simulate a size-structured perennial herb that survives and grows for
+several years, then flowers once at larger sizes. Size is measured on a
+continuous scale such as log rosette area. Small individuals have low
+survival, growth is approximately linear, and fecundity increases
+rapidly with size.
 
-```@example vrm
+``` julia
 n = 400
 size_t = clamp.(rand(Normal(5.0, 1.4), n), 0.5, 10.0)
 
@@ -55,20 +84,46 @@ data = DataFrame(
 first(data, 6)
 ```
 
-The resulting data look like a typical IPM field data set: size at time $t$, size at time $t+1$, whether the individual survived, and reproductive output.
+<div><div style = "float: left;">6×4 DataFrame</div><div style = "clear: both;"></div></div><div class = "data-frame" style = "overflow-x: scroll;">
 
-```@example vrm
+| Row |  size_t | size_t1 | survived | fecundity |
+|----:|--------:|--------:|---------:|----------:|
+|     | Float64 | Float64 |     Bool |     Int64 |
+|   1 | 3.71462 | 5.58695 |     true |         0 |
+|   2 | 5.43903 |     0.0 |    false |         0 |
+|   3 | 3.26561 |     0.0 |    false |         0 |
+|   4 | 5.76498 | 4.39444 |     true |         1 |
+|   5 | 5.16062 | 6.26776 |     true |         0 |
+|   6 | 5.68819 | 5.91198 |     true |         0 |
+
+```@raw html
+</div>
+```
+
+The resulting data look like a typical IPM field data set: size at time
+$t$, size at time $t+1$, whether the individual survived, and
+reproductive output.
+
+``` julia
 println("Observed survival = ", round(mean(data.survived), digits=3))
 println("Mean size at t     = ", round(mean(data.size_t), digits=2))
 println("Mean size at t+1   = ", round(mean(data.size_t1[data.survived]), digits=2))
 println("Mean fecundity     = ", round(mean(data.fecundity), digits=2))
 ```
 
+    Observed survival = 0.63
+    Mean size at t     = 5.03
+    Mean size at t+1   = 5.76
+    Mean fecundity     = 0.19
+
 ## Fitting survival and growth models
 
-For size-dependent survival we use `fit_vital_rate(SurvivalModel, ...)`, which dispatches to a binomial GLM with a logit link by default. For growth we use `fit_vital_rate(GrowthModel, ...)`, which fits a Gaussian linear model for size at the next census.
+For size-dependent survival we use `fit_vital_rate(SurvivalModel, ...)`,
+which dispatches to a binomial GLM with a logit link by default. For
+growth we use `fit_vital_rate(GrowthModel, ...)`, which fits a Gaussian
+linear model for size at the next census.
 
-```@example vrm
+``` julia
 survival_fit = fit_vital_rate(
     SurvivalModel,
     data,
@@ -86,13 +141,21 @@ println("Growth model AIC   = ", round(growth_fit.aic, digits=2))
 println("Growth residual SD = ", round(growth_fit.sigma, digits=3))
 ```
 
-This is the standard demographic workflow: estimate each component separately, then combine the fitted objects later into a projection model.
+    Survival model AIC = 493.13
+    Growth model AIC   = 598.82
+    Growth residual SD = 0.788
+
+This is the standard demographic workflow: estimate each component
+separately, then combine the fitted objects later into a projection
+model.
 
 ## Predicting on a size domain
 
-To build an IPM we need predictions on a regular size mesh. Here we use a `ContinuousDomain` from `StructuredPopulationCore.jl` and predict both survival and expected size at the next time step.
+To build an IPM we need predictions on a regular size mesh. Here we use
+a `ContinuousDomain` from `StructuredPopulationCore.jl` and predict both
+survival and expected size at the next time step.
 
-```@example vrm
+``` julia
 domain = ContinuousDomain(0.5, 10.5, 80)
 size_domain = meshpoints(domain)
 
@@ -108,11 +171,30 @@ pred_df = DataFrame(
 first(pred_df, 6)
 ```
 
+<div><div style = "float: left;">6×3 DataFrame</div><div style = "clear: both;"></div></div><div class = "data-frame" style = "overflow-x: scroll;">
+
+| Row |  size_t | survival | expected_size_t1 |
+|----:|--------:|---------:|-----------------:|
+|     | Float64 |  Float64 |          Float64 |
+|   1 |  0.5625 | 0.179049 |          1.79029 |
+|   2 |  0.6875 |   0.1879 |          1.89361 |
+|   3 |  0.8125 | 0.197083 |          1.99693 |
+|   4 |  0.9375 | 0.206601 |          2.10026 |
+|   5 |  1.0625 | 0.216455 |          2.20358 |
+|   6 |  1.1875 | 0.226644 |           2.3069 |
+
+```@raw html
+</div>
+```
+
 ## Plotting fitted curves
 
-The fitted survival curve should be sigmoidal, while the fitted growth relationship should be close to linear with slope less than one. Those shapes are typical of perennial plant IPMs where larger individuals survive better but do not grow proportionally forever.
+The fitted survival curve should be sigmoidal, while the fitted growth
+relationship should be close to linear with slope less than one. Those
+shapes are typical of perennial plant IPMs where larger individuals
+survive better but do not grow proportionally forever.
 
-```@example vrm
+``` julia
 p1 = scatter(
     data.size_t,
     Float64.(data.survived) .+ rand(Normal(0, 0.03), n),
@@ -140,34 +222,41 @@ p2 = scatter(
 plot!(p2, size_domain, growth_hat, linewidth=3, label="Linear fit", color=:black)
 plot!(p2, size_domain, size_domain, linestyle=:dash, color=:gray40, label="No change")
 
-p = plot(p1, p2, layout=(1, 2), size=(950, 380))
-savefig(p, "tutorial_01_introduction.svg") # hide
-p
+plot(p1, p2, layout=(1, 2), size=(950, 380))
 ```
+
+![](01_introduction_files/figure-commonmark/cell-7-output-1.svg)
 
 ## Extending the workflow
 
-The same simulated data can support fecundity and recruitment models as well. In a full IPM analysis we would typically fit:
+The same simulated data can support fecundity and recruitment models as
+well. In a full IPM analysis we would typically fit:
 
 - survival $s(z)$,
 - growth $G(z' \mid z)$,
 - fecundity or flowering $b(z)$, and
 - recruit size distribution $c(z')$.
 
-Those fitted objects can then be converted into kernel components with `vital_rates_to_kernel()`.
+Those fitted objects can then be converted into kernel components with
+`vital_rates_to_kernel()`.
 
 ## Summary
 
 In this vignette we:
 
-1. simulated a realistic demographic data set for a monocarpic perennial,
-2. fit logistic survival and Gaussian growth models with `fit_vital_rate`,
-3. predicted both vital rates over a continuous size domain, and
-4. visualized the fitted demographic relationships.
+1.  simulated a realistic demographic data set for a monocarpic
+    perennial,
+2.  fit logistic survival and Gaussian growth models with
+    `fit_vital_rate`,
+3.  predicted both vital rates over a continuous size domain, and
+4.  visualized the fitted demographic relationships.
 
-These fitted vital rates are the statistical building blocks for the model-selection, fecundity, and kernel-construction workflows in the remaining vignettes.
+These fitted vital rates are the statistical building blocks for the
+model-selection, fecundity, and kernel-construction workflows in the
+remaining vignettes.
 
 ## References
 
 - Caswell, H. (2001). *Matrix Population Models*. Sinauer.
-- Ellner, S. P., Childs, D. Z., & Rees, M. (2016). *Data-Driven Modelling of Structured Populations*. Springer.
+- Ellner, S. P., Childs, D. Z., & Rees, M. (2016). *Data-Driven
+  Modelling of Structured Populations*. Springer.
