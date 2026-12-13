@@ -106,7 +106,8 @@ function VRM._fit_vital_rate_backend(
         method::Symbol = :REML, kwargs...
     )
     family, link = _get_gam_family(distribution)
-    m = _fit_gam_model(formula, data, family, link, method; kwargs...)
+    count_data = repro_formula !== nothing ? VRM._repro_subset(data, repro_formula) : data
+    m = _fit_gam_model(formula, count_data, family, link, method; kwargs...)
     prob_repro = if repro_formula !== nothing
         _fit_gam_model(repro_formula, data, Bernoulli(), LogitLink(), method; kwargs...)
     else

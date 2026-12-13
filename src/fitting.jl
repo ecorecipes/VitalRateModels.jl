@@ -173,17 +173,40 @@ function _fit_vital_rate_backend(
     return FittedGrowth(m, Float64(σ), formula, distribution, Float64(aic(m)), Int(nobs(m)))
 end
 
+function _repro_subset(data::DataFrame, repro_formula)
+    lhs = hasproperty(repro_formula, :lhs) ? repro_formula.lhs : nothing
+    col = if lhs isa Symbol
+        lhs
+    elseif lhs !== nothing && hasproperty(lhs, :sym)
+        lhs.sym
+    else
+        nothing
+    end
+    if col !== nothing && col in propertynames(data)
+        vals = data[!, col]
+        mask = [(!ismissing(v)) && (v === true || (v isa Real && v > 0)) for v in vals]
+        any(mask) || throw(
+            ArgumentError(
+                "No positive/true observations in reproduction column :$col for hurdle fecundity count model"
+            )
+        )
+        return data[mask, :]
+    end
+    return data
+end
+
 function _fit_vital_rate_backend(
         ::GLMBackend, ::Type{FecundityModel}, data::DataFrame,
         formula::FormulaTerm;
         distribution::VitalRateDistribution = Poisson_(),
         repro_formula::Union{Nothing, FormulaTerm} = nothing
     )
+    count_data = repro_formula !== nothing ? _repro_subset(data, repro_formula) : data
     m = if distribution isa NegativeBinomial_
-        negbin(formula, data, LogLink())
+        negbin(formula, count_data, LogLink())
     else
         glm_dist, link = _get_glm_family(distribution)
-        glm(formula, data, glm_dist, link)
+        glm(formula, count_data, glm_dist, link)
     end
 
     prob_repro = if repro_formula !== nothing

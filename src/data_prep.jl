@@ -111,39 +111,66 @@ function verticalize(
     n_transitions = n_years - 1
     n_transitions > 0 || throw(ArgumentError("Need at least 2 size columns for transitions"))
 
-    rows = NamedTuple[]
+    has_fec = !isempty(fec_cols)
+    individuals = Any[]
+    years = Int[]
+    sizes_t = Float64[]
+    sizes_t1 = Union{Float64, Missing}[]
+    surviveds = Bool[]
+    fecundities = Union{Float64, Missing}[]
+
     for row in eachrow(data)
         for t in 1:n_transitions
             size_t = row[size_cols[t]]
+            # Only emit transitions for individuals alive at time t:
+            # size_t must be present and strictly positive, and prior fate (if given) must be alive.
+            (ismissing(size_t) || size_t <= 0) && continue
+            if !isempty(fate_cols) && t > 1 && (t - 1) <= length(fate_cols)
+                prev_fate = row[fate_cols[t - 1]]
+                (ismissing(prev_fate) || prev_fate == 0 || prev_fate === false) && continue
+            end
+
             size_t1 = row[size_cols[t + 1]]
-
-            # Skip if either size is missing
-            (ismissing(size_t) || ismissing(size_t1)) && continue
-
-            entry = (
-                individual = row[id_col],
-                year = t,
-                size_t = Float64(size_t),
-                size_t1 = Float64(size_t1),
-            )
-
-            # Add survival if available
+            alive_t1 = !ismissing(size_t1) && size_t1 > 0
             if !isempty(fate_cols) && t <= length(fate_cols)
-                survived = row[fate_cols[t]]
-                entry = merge(entry, (survived = !ismissing(survived) && survived != 0,))
+                fate = row[fate_cols[t]]
+                surv = !ismissing(fate) && fate != 0 && fate !== false
+            else
+                surv = alive_t1
             end
 
-            # Add fecundity if available
-            if !isempty(fec_cols) && t <= length(fec_cols)
-                fec = row[fec_cols[t]]
-                entry = merge(entry, (fecundity = ismissing(fec) ? 0.0 : Float64(fec),))
-            end
+            push!(individuals, row[id_col])
+            push!(years, t)
+            push!(sizes_t, Float64(size_t))
+            push!(sizes_t1, (surv && alive_t1) ? Float64(size_t1) : missing)
+            push!(surviveds, surv)
 
-            push!(rows, entry)
+            if has_fec
+                if t <= length(fec_cols)
+                    fec = row[fec_cols[t]]
+                    push!(fecundities, ismissing(fec) ? missing : Float64(fec))
+                else
+                    push!(fecundities, missing)
+                end
+            end
         end
     end
 
-    return DataFrame(rows)
+    # Narrow column element types when no missings are present
+    id_vec = isempty(individuals) ? Any[] : identity.(individuals)
+    s1_vec = any(ismissing, sizes_t1) ? sizes_t1 : Float64[x for x in sizes_t1]
+
+    df = DataFrame(
+        individual = id_vec,
+        year = years,
+        size_t = sizes_t,
+        size_t1 = s1_vec,
+        survived = surviveds,
+    )
+    if has_fec
+        df[!, :fecundity] = any(ismissing, fecundities) ? fecundities : Float64[x for x in fecundities]
+    end
+    return df
 end
 
 """

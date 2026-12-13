@@ -194,6 +194,75 @@ using StructuredPopulationCore: ContinuousDomain, meshpoints
         @test nrow(long) == 10  # 5 individuals × 2 transitions
         @test :size_t in propertynames(long)
         @test :size_t1 in propertynames(long)
+        @test :survived in propertynames(long)
+        @test all(long.survived)
+
+        # VitalRateModels-001: alive-at-t check under both missing-coded and 0-coded deaths,
+        # and preservation of missing fecundity
+        wide_deaths_zero = DataFrame(
+            id = 1:3,
+            size_y1 = [2.0, 3.0, 4.0],
+            size_y2 = [0.0, 3.5, 4.5],
+            size_y3 = [0.0, 0.0, 5.0],
+            size_y4 = [0.0, 0.0, 5.5],
+            fec_y1 = Union{Float64, Missing}[missing, 2.0, 5.0],
+            fec_y2 = Union{Float64, Missing}[missing, missing, 6.0],
+            fec_y3 = Union{Float64, Missing}[missing, missing, 7.0],
+        )
+        long_zero = verticalize(
+            wide_deaths_zero; id_col = :id,
+            size_cols = [:size_y1, :size_y2, :size_y3, :size_y4],
+            fec_cols = [:fec_y1, :fec_y2, :fec_y3],
+        )
+        # id 1: dies in y1->y2 (1 row); id 2: survives y1->y2, dies y2->y3 (2 rows); id 3: 3 rows => 6 total
+        @test nrow(long_zero) == 6
+        @test count(!, long_zero.survived) == 2
+        @test all(ismissing, long_zero.size_t1[.!long_zero.survived])
+        @test ismissing(long_zero.fecundity[1])
+
+        wide_deaths_miss = DataFrame(
+            id = 1:3,
+            size_y1 = Union{Float64, Missing}[2.0, 3.0, 4.0],
+            size_y2 = Union{Float64, Missing}[missing, 3.5, 4.5],
+            size_y3 = Union{Float64, Missing}[missing, missing, 5.0],
+            size_y4 = Union{Float64, Missing}[missing, missing, 5.5],
+        )
+        long_miss = verticalize(
+            wide_deaths_miss; id_col = :id,
+            size_cols = [:size_y1, :size_y2, :size_y3, :size_y4],
+        )
+        @test nrow(long_miss) == 6
+        @test count(!, long_miss.survived) == 2
+
+        # Tutorial-05 simulation: logit(s) = -2 + 0.5*z, 400 individuals, 5 intervals, 0-coded deaths
+        rng_v = MersenneTwister(12345)
+        n_ind = 400
+        n_yrs = 6
+        sz_mat = zeros(n_ind, n_yrs)
+        sz_mat[:, 1] .= 1.0 .+ 7.0 .* rand(rng_v, n_ind)
+        for i in 1:n_ind
+            for t in 1:(n_yrs - 1)
+                sz_mat[i, t] <= 0 && break
+                p_surv = 1.0 / (1.0 + exp(-(-2.0 + 0.5 * sz_mat[i, t])))
+                if rand(rng_v) < p_surv
+                    sz_mat[i, t + 1] = max(0.5, sz_mat[i, t] + 0.3 + 0.4 * randn(rng_v))
+                else
+                    sz_mat[i, t + 1] = 0.0
+                end
+            end
+        end
+        wide_sim = DataFrame(id = 1:n_ind)
+        scols = Symbol[]
+        for t in 1:n_yrs
+            c = Symbol(:size_y, t)
+            wide_sim[!, c] = sz_mat[:, t]
+            push!(scols, c)
+        end
+        long_sim = verticalize(wide_sim; id_col = :id, size_cols = scols)
+        s_fit_sim = fit_vital_rate(SurvivalModel, long_sim, @formula(survived ~ size_t))
+        β_sim = coef(s_fit_sim.model)
+        @test isapprox(β_sim[1], -2.0; atol = 0.5)
+        @test isapprox(β_sim[2], 0.5; atol = 0.12)
 
         # Test validation
         @test validate_demographic_data(data) == true
@@ -250,9 +319,39 @@ using StructuredPopulationCore: ContinuousDomain, meshpoints
         # Fecundity hurdle draws include both fecundity and repro_ sub-model columns
         draws_f = EcologicalInterfaces.parameter_draws(fec_fit; n = 200, rng = MersenneTwister(3))
         @test haskey(draws_f, :intercept) && haskey(draws_f, :repro_intercept)
-        # Hurdle prediction multiplies E[fec] * P(repro)
+        # Hurdle prediction multiplies E[fec | repro] * P(repro) without double-counting zeros
         pf = predict_vital_rate(fec_fit, [2.0, 5.0, 8.0])
         @test length(pf) == 3 && all(pf .>= 0)
+
+        # VitalRateModels-002: unbiased hurdle fecundity prediction without double-counting zeros
+        rng_h = MersenneTwister(9876)
+        sz_h = collect(range(1.0, 9.0; length = 2000))
+        # (a) True two-part hurdle DGP: R ~ Bern(p(x)), Y | R=1 ~ Poisson(μ(x)), Y | R=0 = 0
+        p_true(x) = 1.0 / (1.0 + exp(-(-1.0 + 0.4 * x)))
+        μ_true(x) = exp(-0.2 + 0.25 * x)
+        rep_h = [rand(rng_h) < p_true(x) for x in sz_h]
+        fec_h = [r ? rand(rng_h, Poisson(μ_true(x))) : 0 for (r, x) in zip(rep_h, sz_h)]
+        df_h = DataFrame(size_t = sz_h, fecundity = fec_h, reproduced = rep_h)
+        fec_h_fit = fit_vital_rate(
+            FecundityModel, df_h, @formula(fecundity ~ size_t);
+            distribution = Poisson_(),
+            repro_formula = @formula(reproduced ~ size_t)
+        )
+        pred_h = predict_vital_rate(fec_h_fit, [1.0, 5.0])
+        @test pred_h[1] ≈ p_true(1.0) * μ_true(1.0) rtol = 0.08
+        @test pred_h[2] ≈ p_true(5.0) * μ_true(5.0) rtol = 0.06
+
+        # (b) Same Poisson DGP as lines 210-211 with rep_y = fec_y .> 0 (quadratic captures cloglog & ZTP curvature)
+        fec_p = [rand(rng_h, Poisson(exp(-0.5 + 0.25 * x))) for x in sz_h]
+        df_p = DataFrame(size_t = sz_h, fecundity = fec_p, reproduced = fec_p .> 0)
+        fec_p_fit = fit_vital_rate(
+            FecundityModel, df_p, @formula(fecundity ~ size_t + size_t^2);
+            distribution = Poisson_(),
+            repro_formula = @formula(reproduced ~ size_t + size_t^2)
+        )
+        pred_p = predict_vital_rate(fec_p_fit, [1.0, 5.0])
+        @test pred_p[1] ≈ exp(-0.5 + 0.25 * 1.0) rtol = 0.08
+        @test pred_p[2] ≈ exp(-0.5 + 0.25 * 5.0) rtol = 0.06
 
         # Recruitment draws include positive sigma
         draws_r = EcologicalInterfaces.parameter_draws(rec_fit; n = 200, rng = MersenneTwister(4))

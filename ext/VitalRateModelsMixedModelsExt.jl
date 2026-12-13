@@ -88,7 +88,8 @@ function VRM._fit_vital_rate_backend(
         repro_formula::Union{Nothing, FormulaTerm} = nothing,
         progress::Bool = false, kwargs...
     )
-    m = _fit_mixed_model(formula, data, distribution; progress = progress, kwargs...)
+    count_data = repro_formula !== nothing ? VRM._repro_subset(data, repro_formula) : data
+    m = _fit_mixed_model(formula, count_data, distribution; progress = progress, kwargs...)
     prob_repro = if repro_formula !== nothing
         _fit_mixed_model(repro_formula, data, Binomial_(); progress = progress, kwargs...)
     else
