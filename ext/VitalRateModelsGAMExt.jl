@@ -113,7 +113,8 @@ function VRM._fit_vital_rate_backend(
     else
         nothing
     end
-    return FittedFecundity(m, formula, distribution, Float64(GAM.aic(m)), Int(GAM.nobs(m)), prob_repro)
+    total_aic = prob_repro !== nothing ? Float64(GAM.aic(m)) + Float64(GAM.aic(prob_repro)) : Float64(GAM.aic(m))
+    return FittedFecundity(m, formula, distribution, total_aic, Int(GAM.nobs(m)), prob_repro)
 end
 
 function VRM._fit_vital_rate_backend(

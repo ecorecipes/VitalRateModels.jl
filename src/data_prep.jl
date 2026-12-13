@@ -194,6 +194,7 @@ function validate_demographic_data(
         n_missing > 0 && push!(issues, "$n_missing missing values in $size_col")
         non_missing = collect(skipmissing(s))
         any(x -> x < 0, non_missing) && push!(issues, "Negative sizes found in $size_col")
+        any(x -> x == 0, non_missing) && push!(issues, "Zero sizes found in $size_col (possible post-death rows)")
     else
         push!(issues, "Column $size_col not found")
     end
@@ -203,6 +204,25 @@ function validate_demographic_data(
         unique_vals = unique(collect(skipmissing(surv)))
         if !all(v -> v in (0, 1, true, false), unique_vals)
             push!(issues, "Non-binary values in $survival_col: $(unique_vals)")
+        end
+        # Check for post-death rows when individual and year columns are available
+        if (:individual in cols) && (:year in cols)
+            n_post_death = 0
+            for g in groupby(data, :individual)
+                ord = sortperm(g[!, :year])
+                died = false
+                for idx in ord
+                    if died
+                        n_post_death += 1
+                    else
+                        sv = g[idx, survival_col]
+                        if !ismissing(sv) && (sv === false || sv == 0)
+                            died = true
+                        end
+                    end
+                end
+            end
+            n_post_death > 0 && push!(issues, "$n_post_death post-death rows found after $survival_col == false")
         end
     end
 

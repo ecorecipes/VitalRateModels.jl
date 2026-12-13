@@ -215,7 +215,8 @@ function _fit_vital_rate_backend(
         nothing
     end
 
-    return FittedFecundity(m, formula, distribution, Float64(aic(m)), Int(nobs(m)), prob_repro)
+    total_aic = prob_repro !== nothing ? Float64(aic(m)) + Float64(aic(prob_repro)) : Float64(aic(m))
+    return FittedFecundity(m, formula, distribution, total_aic, Int(nobs(m)), prob_repro)
 end
 
 function _fit_vital_rate_backend(

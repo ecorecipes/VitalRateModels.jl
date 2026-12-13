@@ -268,6 +268,14 @@ using StructuredPopulationCore: ContinuousDomain, meshpoints
         @test validate_demographic_data(data) == true
         data_missing = DataFrame(size_t = [1.0, missing, 3.0], survived = [true, false, true], fecundity = [0, 1, 2])
         @test validate_demographic_data(data_missing) == false
+        # VitalRateModels-004 / -008: zero size & post-death rows flagged
+        data_zero = DataFrame(size_t = [1.0, 0.0, 3.0], survived = [true, false, true], fecundity = [0, 0, 2])
+        @test validate_demographic_data(data_zero) == false
+        data_post_death = DataFrame(
+            individual = [1, 1, 2], year = [1, 2, 1],
+            size_t = [2.0, 1.0, 3.0], survived = [false, false, true]
+        )
+        @test validate_demographic_data(data_post_death) == false
     end
 
     @testset "EcologicalInterfaces parameter_draws & draw_weights" begin
@@ -337,6 +345,14 @@ using StructuredPopulationCore: ContinuousDomain, meshpoints
             distribution = Poisson_(),
             repro_formula = @formula(reproduced ~ size_t)
         )
+        fec_plain = fit_vital_rate(
+            FecundityModel, df_h, @formula(fecundity ~ size_t);
+            distribution = Poisson_()
+        )
+        # VitalRateModels-005 / -007: count submodel n_obs equals reproducers; combined hurdle AIC differs from plain Poisson
+        @test fec_h_fit.n_obs == count(rep_h)
+        @test fec_h_fit.aic ≈ aic(fec_h_fit.model) + aic(fec_h_fit.prob_repro)
+        @test fec_h_fit.aic != fec_plain.aic
         pred_h = predict_vital_rate(fec_h_fit, [1.0, 5.0])
         @test pred_h[1] ≈ p_true(1.0) * μ_true(1.0) rtol = 0.08
         @test pred_h[2] ≈ p_true(5.0) * μ_true(5.0) rtol = 0.06
